@@ -28,10 +28,14 @@ class _DirectorAppState extends State<DirectorApp> {
   void initState() {
     super.initState();
     // Libera los motores de IA antes de cerrar (llama.cpp lo exige).
-    _lifecycle = AppLifecycleListener(onExitRequested: () async {
-      await widget.services.dispose();
-      return AppExitResponse.exit;
-    });
+    // y para el FreeLLMAPI integrado (proceso Node aparte).
+    _lifecycle = AppLifecycleListener(
+      onExitRequested: () async {
+        await widget.services.dispose();
+        return AppExitResponse.exit;
+      },
+      onDetach: () => widget.services.llm.freeLlm.stop(),
+    );
   }
 
   @override
@@ -48,6 +52,7 @@ class _DirectorAppState extends State<DirectorApp> {
         Provider.value(value: s),
         ChangeNotifierProvider.value(value: s.settings),
         ChangeNotifierProvider.value(value: s.llm),
+        ChangeNotifierProvider.value(value: s.local),
         ChangeNotifierProvider.value(value: s.voices),
         ChangeNotifierProvider.value(value: s.voicePacks),
         ChangeNotifierProvider.value(value: s.music),

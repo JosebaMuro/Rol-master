@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'ai/ai_engine.dart';
 import 'ai/campaign_builder.dart';
 import 'ai/director.dart';
+import 'ai/freellmapi/freellmapi_android.dart';
+import 'ai/freellmapi/freellmapi_local.dart';
 import 'ai/llama_service.dart';
 import 'ai/memory/graph.dart';
 import 'ai/memory/rag.dart';
@@ -27,6 +30,7 @@ class AppServices {
     required this.settings,
     required this.db,
     required this.llm,
+    required this.local,
     required this.rag,
     required this.graph,
     required this.voicePacks,
@@ -43,7 +47,11 @@ class AppServices {
 
   final AppSettings settings;
   final AppDatabase db;
-  final LlamaService llm;
+  /// Motor de IA: FreeLLMAPI por defecto y el modelo local como alternativa.
+  final AiEngine llm;
+
+  /// Modelo local (llama.cpp): carga, estado, embeddings y visión.
+  final LlamaService local;
   final RagMemory rag;
   final KnowledgeGraph graph;
   final VoicePackManager voicePacks;
@@ -82,7 +90,15 @@ class AppServices {
     final settings = AppSettings.load(root.settingsFile);
 
     final db = AppDatabase.open(root.database, root: root);
-    final llm = LlamaService(settings, root);
+    final local = LlamaService(settings, root);
+    // FreeLLMAPI integrado: base de datos y claves en la carpeta de datos
+    // (portable) y, en Android, en la carpeta interna de la app.
+    final fl = EmbeddedFreeLlmApi.instance;
+    fl.dataDir = () async => Platform.isAndroid
+        ? p.join((await getApplicationSupportDirectory()).path, 'freellmapi')
+        : p.join(root.root, 'freellmapi');
+    if (Platform.isAndroid) fl.prepare = prepareAndroidFreeLlmApi;
+    final llm = AiEngine(settings, local, embedded: fl);
     final rag = RagMemory(db, llm);
     final graph = KnowledgeGraph(db);
     // Modelos incluidos con la app: en escritorio se usan desde la carpeta
@@ -100,6 +116,7 @@ class AppServices {
       settings: settings,
       db: db,
       llm: llm,
+      local: local,
       rag: rag,
       graph: graph,
       voicePacks: packs,
@@ -120,8 +137,9 @@ class AppServices {
     if (Platform.isAndroid) s._installBundled();
     // Carga en segundo plano para no retrasar el arranque.
     voices.init();
-    if (settings.chatModel.isNotEmpty) llm.loadChatModel();
-    if (settings.embedModel.isNotEmpty) llm.loadEmbedModel();
+    llm.init();
+    if (settings.chatModel.isNotEmpty) local.loadChatModel();
+    if (settings.embedModel.isNotEmpty) local.loadEmbedModel();
     return s;
   }
 

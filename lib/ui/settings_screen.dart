@@ -15,6 +15,7 @@ import '../voice/voice_packs.dart';
 import '../voice/voice_service.dart';
 import 'widgets/image_settings.dart';
 import 'widgets/file_utils.dart';
+import 'widgets/freellm_settings.dart';
 import 'widgets/scene_panel.dart';
 import 'widgets/voice_diagnostics.dart';
 import 'widgets/voice_editor.dart';
@@ -39,7 +40,9 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
       body: ListView(padding: const EdgeInsets.only(bottom: 48), children: [
-        header('Motor de IA (local)'),
+        header('Proveedor de IA'),
+        const FreeLlmSettings(),
+        header('Modelo local (alternativa)'),
         ListTile(
           leading: Icon(llm.isReady ? Icons.check_circle : Icons.info_outline, color: llm.isReady ? Colors.green : null),
           title: Text(llm.isReady ? 'Modelo cargado' : llm.message),

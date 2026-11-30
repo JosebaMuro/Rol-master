@@ -53,3 +53,6 @@ installer/windows/Output/
 # Modelos incluidos: los descarga el workflow (tool/incluir_modelos.py)
 /android/app/src/main/assets/incluidos/
 /incluidos/
+
+# FreeLLMAPI y sd-cli dentro del APK (los genera el CI)
+/android/app/src/main/jniLibs/

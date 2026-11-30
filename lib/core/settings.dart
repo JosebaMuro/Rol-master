@@ -56,6 +56,35 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- Proveedor de IA (FreeLLMAPI por defecto, como en Herrero)
+  /// Quién narra y razona: 'freellmapi' (predeterminado) o 'local' (llama.cpp).
+  String get llmProvider => _s('llmProvider', 'freellmapi');
+  set llmProvider(String v) => _set('llmProvider', v);
+
+  /// Usar el FreeLLMAPI que trae la app (lo arranca ella; URL y clave solas).
+  bool get freeLlmEmbedded => _prefs.getBool('freeLlmEmbedded') ?? true;
+  set freeLlmEmbedded(bool v) => _set('freeLlmEmbedded', v);
+
+  /// FreeLLMAPI externo (Docker, app de escritorio, el del PC…): URL hasta /v1.
+  String get freeLlmUrl => _s('freeLlmUrl', 'http://localhost:3001/v1');
+  set freeLlmUrl(String v) => _set('freeLlmUrl', v);
+
+  /// Clave unificada (`freellmapi-…`) del FreeLLMAPI externo.
+  String get freeLlmKey => _s('freeLlmKey', '');
+  set freeLlmKey(String v) => _set('freeLlmKey', v);
+
+  /// Modelo: `auto` deja elegir a FreeLLMAPI (o auto:fast, auto:smart, un id).
+  String get freeLlmModel {
+    final m = _s('freeLlmModel', 'auto').trim();
+    return m.isEmpty ? 'auto' : m;
+  }
+
+  set freeLlmModel(String v) => _set('freeLlmModel', v);
+
+  /// Si FreeLLMAPI falla (sin conexión o sin cuota), narra el modelo local cargado.
+  bool get freeLlmFallbackLocal => _prefs.getBool('freeLlmFallbackLocal') ?? true;
+  set freeLlmFallbackLocal(bool v) => _set('freeLlmFallbackLocal', v);
+
   // ---- Motor de IA
   /// URI del modelo de chat: hf://..., https://... o ruta local a un .gguf.
   String get chatModel => _s('chatModel', '');

@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../ai/llama_service.dart';
+import '../ai/ai_engine.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'campaign_detail_screen.dart';
@@ -50,7 +50,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final llm = context.watch<LlamaService>();
+    final llm = context.watch<AiEngine>();
     final s = context.read<AppServices>();
     final known = s.db.players();
     return Scaffold(
@@ -136,7 +136,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             if (!llm.isReady)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('Carga un modelo en Ajustes para generar la campaña.', textAlign: TextAlign.center),
+                child: Text('Activa FreeLLMAPI o carga un modelo local en Ajustes para generar la campaña.', textAlign: TextAlign.center),
               ),
           ],
         ),

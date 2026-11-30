@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../ai/director.dart';
-import '../ai/llama_service.dart';
+import '../ai/ai_engine.dart';
 import '../ai/narration_parser.dart';
 import '../app_services.dart';
 import '../core/models.dart';
@@ -117,7 +117,7 @@ class _PlayScreenState extends State<PlayScreen> {
     if (text.isEmpty || _generating) return;
     final who = speaker ?? _speaker;
     if (!s.llm.isReady) {
-      _snack('Carga un modelo de IA en Ajustes');
+      _snack('Activa FreeLLMAPI o carga un modelo local en Ajustes');
       return;
     }
     if (override == null) _input.clear();
@@ -452,7 +452,7 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettings>();
-    final llm = context.watch<LlamaService>();
+    final llm = context.watch<AiEngine>();
     final voices = context.watch<VoiceService>();
     final act = campaign.acts.isEmpty ? '' : ' · Acto ${campaign.currentAct + 1}';
     return Scaffold(
@@ -631,7 +631,7 @@ class _PlayScreenState extends State<PlayScreen> {
     );
   }
 
-  Widget _inputBar(LlamaService llm) {
+  Widget _inputBar(AiEngine llm) {
     return SafeArea(
       top: false,
       child: Padding(

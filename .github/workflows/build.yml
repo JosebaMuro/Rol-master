@@ -90,8 +90,26 @@ jobs:
         run: |
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp .cache/sdcli-android/libsdcli.so android/app/src/main/jniLibs/arm64-v8a/libsdcli.so
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: FreeLLMAPI dentro del APK (Node.js de Termux como libnode.so)
+        run: |
+          pip install zstandard
+          J=android/app/src/main/jniLibs/arm64-v8a
+          python3 scripts/termux_fetch.py build/termux nodejs-lts ca-certificates
+          grep -E '^nodejs' build/termux/PACKAGES.txt
+          python3 scripts/android_node.py build/termux $J
+          scripts/bundle_freellmapi.sh android-arm64 build/fl-android
+          python3 scripts/android_node.py --pack build/fl-android/freellmapi build/termux/usr/etc/tls/cert.pem $J/libfreellmapi_app.so
+          ls -la $J; du -sh $J
       - name: Compilar APK
         run: flutter build apk --release --target-platform android-arm64
+      - name: Comprobar que FreeLLMAPI va dentro del APK
+        run: |
+          for f in lib/arm64-v8a/libnode.so lib/arm64-v8a/libfreellmapi_app.so; do
+            unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -q " $f$" || { echo "::error::APK sin $f"; exit 1; }
+          done
       - name: Renombrar
         run: |
           mkdir -p dist
@@ -100,6 +118,37 @@ jobs:
         with:
           name: DirectorDeRol-android
           path: dist/*.apk
+
+  android-freellmapi:
+    # Node.js de Termux con las bibliotecas renombradas y FreeLLMAPI con node:sqlite,
+    # arrancado de verdad en un emulador Android (x86_64, misma preparación que el APK).
+    name: FreeLLMAPI en Android (emulador)
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preparar Node (x86_64) y FreeLLMAPI
+        run: |
+          pip install zstandard
+          TERMUX_ARCH=x86_64 python3 scripts/termux_fetch.py build/termux nodejs-lts ca-certificates
+          python3 scripts/android_node.py build/termux build/jni
+          scripts/bundle_freellmapi.sh android-arm64 build/fl-android
+          python3 scripts/android_node.py --pack build/fl-android/freellmapi build/termux/usr/etc/tls/cert.pem build/jni/libfreellmapi_app.so
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash scripts/android_freellmapi_test.sh build/jni
 
   windows:
     name: EXE Windows (x64)
@@ -120,6 +169,17 @@ jobs:
       - run: flutter pub get
       - name: Compilar EXE
         run: flutter build windows --release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: FreeLLMAPI dentro del paquete (Node.js + servidor)
+        shell: bash
+        run: scripts/bundle_freellmapi.sh win-x64 build/windows/x64/runner/Release
+      - name: Probar FreeLLMAPI integrado (arranca, clave sola, /v1)
+        shell: pwsh
+        run: |
+          $env:DIRECTOR_FREELLMAPI = (Resolve-Path build/windows/x64/runner/Release/freellmapi).Path
+          flutter test test/freellmapi_embedded_test.dart
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -191,6 +251,13 @@ jobs:
       - run: flutter pub get
       - name: Compilar
         run: flutter build linux --release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: FreeLLMAPI dentro del paquete (Node.js + servidor)
+        run: scripts/bundle_freellmapi.sh linux-x64 build/linux/x64/release/bundle
+      - name: Probar FreeLLMAPI integrado (arranca, clave sola, /v1)
+        run: DIRECTOR_FREELLMAPI=$PWD/build/linux/x64/release/bundle/freellmapi flutter test test/freellmapi_embedded_test.dart
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
