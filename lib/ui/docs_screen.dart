@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
-import '../ai/llama_service.dart';
+import '../ai/ai_engine.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import '../docs/doc_extractor.dart';
@@ -36,7 +36,7 @@ class _DocsScreenState extends State<DocsScreen> {
   Widget build(BuildContext context) {
     final s = context.read<AppServices>();
     final lib = context.watch<DocLibrary>();
-    final llm = context.watch<LlamaService>();
+    final llm = context.watch<AiEngine>();
     final docs = s.db.documents();
     final campaigns = {for (final c in s.db.campaigns()) c.id!: c.title};
     final pending = docs.fold<int>(0, (a, d) => a + d.pendingEmbeddings);
@@ -93,7 +93,7 @@ class _DocsScreenState extends State<DocsScreen> {
         trailing: job.error == null ? null : IconButton(icon: const Icon(Icons.close), onPressed: () => lib.dismiss(job)),
       );
 
-  Widget _askCard(AppServices s, LlamaService llm, Map<int, String> campaigns) => Card(
+  Widget _askCard(AppServices s, AiEngine llm, Map<int, String> campaigns) => Card(
         margin: const EdgeInsets.all(12),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -125,7 +125,7 @@ class _DocsScreenState extends State<DocsScreen> {
                 onPressed: _asking || !llm.isReady ? null : () => _ask(s, llm),
               ),
             ]),
-            if (!llm.isReady) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Carga un modelo de IA en Ajustes para preguntar.')),
+            if (!llm.isReady) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Activa FreeLLMAPI o carga un modelo local en Ajustes para preguntar.')),
             if (_answer.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(_answer)),
           ]),
         ),
@@ -224,7 +224,7 @@ class _DocsScreenState extends State<DocsScreen> {
     _snack('$n documentos aprendidos');
   }
 
-  Future<void> _ask(AppServices s, LlamaService llm) async {
+  Future<void> _ask(AppServices s, AiEngine llm) async {
     final q = _question.text.trim();
     if (q.isEmpty) return;
     setState(() {

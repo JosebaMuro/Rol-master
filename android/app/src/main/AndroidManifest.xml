@@ -7,8 +7,10 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <!-- Mantener la pantalla durante la partida y no matar la descarga -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- usesCleartextTraffic: FreeLLMAPI (integrado en 127.0.0.1 o el del PC en la red local) va por http:// -->
     <application
         android:label="Director de Rol"
+        android:usesCleartextTraffic="true"
         android:largeHeap="true"
         android:extractNativeLibs="true"
         android:name="${applicationName}"

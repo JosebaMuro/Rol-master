@@ -49,6 +49,7 @@ dependencies:
   http: ^1.6.0
   record: 7.1.2
   ffi: ^2.2.0
+  url_launcher: ^6.3.1
 
 # Motores de inferencia nativos que se empaquetan (los descarga el build hook
 # de llamadart en la primera compilación):

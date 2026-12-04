@@ -130,7 +130,7 @@ class SessionsList extends StatelessWidget {
 Future<void> askLogsDialog(BuildContext context, Campaign c) async {
   final s = context.read<AppServices>();
   if (!s.llm.isReady) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Carga un modelo en Ajustes')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Activa FreeLLMAPI o carga un modelo local en Ajustes')));
     return;
   }
   final q = TextEditingController();
