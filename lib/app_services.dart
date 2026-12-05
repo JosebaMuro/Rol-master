@@ -19,6 +19,7 @@ import 'core/db.dart';
 import 'core/portable.dart';
 import 'core/settings.dart';
 import 'docs/doc_library.dart';
+import 'export/campaign_pdf_exporter.dart';
 import 'images/image_library.dart';
 import 'logs/log_service.dart';
 import 'maps/map_service.dart';
@@ -47,7 +48,22 @@ class AppServices {
     required this.bundled,
     required this.images,
     required this.base,
-  });
+  }) {
+    pdf = CampaignPdfExporter(
+      db: db,
+      images: images,
+      settings: settings,
+      root: dataRoot,
+      maps: maps,
+      loadAsset: base.asset,
+    );
+    images.onBatchDone = (c) {
+      // Si la campaña ya tiene PDF, se rehace con las imágenes nuevas.
+      if (settings.campaignPdf && pdf.existing(c) != null && !pdf.working.contains(c.id)) {
+        unawaited(pdf.export(c).then((_) {}, onError: (_) {}));
+      }
+    };
+  }
 
   final AppSettings settings;
   final AppDatabase db;
@@ -72,6 +88,8 @@ class AppServices {
   final ImageLibrary images;
   /// Fondos, retratos de arquetipos y música que trae la app de serie.
   final BaseLibrary base;
+  /// PDF ilustrado de cada campaña (historia, imágenes y personajes).
+  late final CampaignPdfExporter pdf;
   /// Carpeta única con todos los datos (portable).
   final DataRoot dataRoot;
   String get dataDir => dataRoot.root;

@@ -9,6 +9,7 @@ import '../ai/ai_engine.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'campaign_detail_screen.dart';
+import 'campaign_pdf_ui.dart';
 
 class _PlayerRow {
   final player = TextEditingController();
@@ -223,7 +224,11 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             onStep: (s) => mounted ? setState(() => _step = s) : null,
           );
       if (!mounted) return;
+      final pdf = await createPdfForNewCampaign(context.read<AppServices>(), c, onStep: (s) => mounted ? setState(() => _step = s) : null);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CampaignDetailScreen(campaignId: c.id!)));
+      if (pdf != null) showPdfReady(messenger, pdf);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo crear: $e')));
@@ -247,10 +252,19 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             fallbackTitle: _title.text.trim(),
           );
       if (!mounted) return;
+      setState(() {
+        _busy = true;
+        _step = 'Creando el PDF de la campaña…';
+      });
+      final pdf = await createPdfForNewCampaign(services, c, onStep: (s) => mounted ? setState(() => _step = s) : null);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CampaignDetailScreen(campaignId: c.id!)));
+      if (pdf != null) showPdfReady(messenger, pdf);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('JSON no válido: $e')));
+      setState(() => _busy = false);
     }
   }
 }

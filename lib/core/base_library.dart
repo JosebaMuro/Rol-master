@@ -306,6 +306,16 @@ class BaseLibrary {
     return added;
   }
 
+  /// Bytes de un recurso de la app (null si no viene en esta compilación).
+  Future<Uint8List?> asset(String key) async {
+    try {
+      final data = await bundle.load(key);
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Bytes de la imagen base de un personaje (null si no viene en la app).
   Future<Uint8List?> characterImage(String id, {required bool fullBody}) async {
     try {
