@@ -14,6 +14,9 @@ class ImageRequest {
     this.width = 768,
     this.height = 512,
     this.seed = -1,
+    this.initImage,
+    this.strength = 0.6,
+    this.reference,
   });
   final String prompt;
   final String negative;
@@ -22,6 +25,18 @@ class ImageRequest {
 
   /// Semilla (-1 = al azar). La misma semilla y texto dan la misma imagen.
   final int seed;
+
+  /// Imagen de partida (img2img): el resultado conserva su composición y
+  /// colores. Se usa para sacar el retrato del cuerpo entero del personaje.
+  final Uint8List? initImage;
+
+  /// Cuánto se aparta de [initImage] (0 = igual, 1 = nada que ver).
+  final double strength;
+
+  /// Imagen del mismo personaje que el resultado debe respetar (cara, pelo,
+  /// ropa), aunque cambie el encuadre. Sólo la usan los motores que admiten
+  /// referencias ([ImageEngine.acceptsReference]).
+  final Uint8List? reference;
 }
 
 class ImageEngineException implements Exception {
@@ -43,6 +58,12 @@ abstract class ImageEngine {
 
   /// null si está listo para generar; si no, qué le falta (para el usuario).
   String? get problem;
+
+  /// Admite [ImageRequest.initImage] (img2img).
+  bool get acceptsInitImage;
+
+  /// Admite [ImageRequest.reference] (dibujar al mismo personaje con otro encuadre).
+  bool get acceptsReference;
 
   /// Devuelve la imagen (PNG, JPEG o WebP).
   Future<Uint8List> generate(ImageRequest request);
@@ -89,6 +110,10 @@ class SdCppEngine implements ImageEngine {
   bool get split => llm.isNotEmpty;
   @override
   bool get prefersEnglish => !split;
+  @override
+  bool get acceptsInitImage => true;
+  @override
+  bool get acceptsReference => false;
 
   @override
   String? get problem {
@@ -101,7 +126,7 @@ class SdCppEngine implements ImageEngine {
   }
 
   /// Argumentos de `sd-cli` para una petición (aparte, para poder probarlos).
-  List<String> arguments(ImageRequest r, String output) => [
+  List<String> arguments(ImageRequest r, String output, {String? initImage}) => [
         if (split) ...['--diffusion-model', model] else ...['-m', model],
         if (vae.isNotEmpty) ...['--vae', vae],
         if (llm.isNotEmpty) ...['--llm', llm],
@@ -112,6 +137,7 @@ class SdCppEngine implements ImageEngine {
         '--steps', '$steps',
         '--cfg-scale', cfg.toStringAsFixed(1),
         '-s', '${r.seed}',
+        if (initImage != null) ...['--init-img', initImage, '--strength', r.strength.toStringAsFixed(2)],
         if (lowVram) ...['--offload-to-cpu', '--vae-tiling'],
         '-o', output,
       ];
@@ -121,7 +147,10 @@ class SdCppEngine implements ImageEngine {
     final why = problem;
     if (why != null) throw ImageEngineException(why);
     Directory(tmpDir).createSync(recursive: true);
-    final out = File(p.join(tmpDir, 'imagen_${DateTime.now().microsecondsSinceEpoch}.png'));
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final out = File(p.join(tmpDir, 'imagen_$stamp.png'));
+    final init = request.initImage == null ? null : File(p.join(tmpDir, 'partida_$stamp.png'));
+    if (init != null) await init.writeAsBytes(request.initImage!, flush: true);
     _cancelled = false;
     final log = <String>[];
     void keep(String chunk) {
@@ -134,8 +163,9 @@ class SdCppEngine implements ImageEngine {
 
     final Process proc;
     try {
-      proc = await Process.start(exe, arguments(request, out.path), workingDirectory: p.dirname(exe));
+      proc = await Process.start(exe, arguments(request, out.path, initImage: init?.path), workingDirectory: p.dirname(exe));
     } on ProcessException catch (e) {
+      _deleteQuietly(init);
       throw ImageEngineException('No se pudo arrancar el generador: ${e.message}');
     }
     _process = proc;
@@ -147,6 +177,7 @@ class SdCppEngine implements ImageEngine {
       code = await proc.exitCode.timeout(timeout);
     } on TimeoutException {
       proc.kill();
+      _deleteQuietly(init);
       throw ImageEngineException('El generador lleva más de ${timeout.inMinutes} minutos: se ha detenido');
     } finally {
       _process = null;
@@ -159,10 +190,15 @@ class SdCppEngine implements ImageEngine {
       }
       return await out.readAsBytes();
     } finally {
-      try {
-        if (out.existsSync()) out.deleteSync();
-      } catch (_) {}
+      _deleteQuietly(out);
+      _deleteQuietly(init);
     }
+  }
+
+  static void _deleteQuietly(File? f) {
+    try {
+      if (f != null && f.existsSync()) f.deleteSync();
+    } catch (_) {}
   }
 
   static String _explain(int code, List<String> log) {
@@ -195,6 +231,7 @@ class OpenAiImageEngine implements ImageEngine {
   /// Cliente HTTP (para pruebas); null = uno nuevo por petición.
   final http_pkg.Client? client;
   http_pkg.Client? _active;
+  bool _cancelled = false;
   static http_pkg.Client _newClient() => http_pkg.Client();
 
   @override
@@ -203,6 +240,10 @@ class OpenAiImageEngine implements ImageEngine {
   String get label => 'Servicio (${Uri.tryParse(baseUrl)?.host ?? baseUrl})';
   @override
   bool get prefersEnglish => false;
+  @override
+  bool get acceptsInitImage => false;
+  @override
+  bool get acceptsReference => true;
   @override
   String? get problem => baseUrl.trim().isEmpty ? 'Escribe la dirección del servicio de imágenes en Ajustes' : null;
 
@@ -215,6 +256,12 @@ class OpenAiImageEngine implements ImageEngine {
     return Uri.parse('$b/images/generations');
   }
 
+  /// `…/images/edits`: dibujar a partir de una imagen de referencia.
+  static Uri editsEndpoint(String base) {
+    final g = endpoint(base).toString();
+    return Uri.parse('${g.substring(0, g.length - '/generations'.length)}/edits');
+  }
+
   /// Las APIs sólo aceptan unos pocos tamaños: se elige el de la misma forma.
   static String sizeFor(int w, int h) => w == h ? '1024x1024' : (w > h ? '1536x1024' : '1024x1536');
 
@@ -224,8 +271,31 @@ class OpenAiImageEngine implements ImageEngine {
     if (why != null) throw ImageEngineException(why);
     final http = client ?? _newClient();
     _active = http;
+    _cancelled = false;
     try {
-      final res = await http
+      http_pkg.Response? res;
+      final ref = request.reference;
+      if (ref != null && ref.isNotEmpty) {
+        // Con referencia: `images/edits` dibuja al mismo personaje. Si el
+        // servicio no lo admite, se dibuja sólo con el texto.
+        final form = http_pkg.MultipartRequest('POST', editsEndpoint(baseUrl))
+          ..fields['prompt'] = request.prompt
+          ..fields['n'] = '1'
+          ..fields['size'] = sizeFor(request.width, request.height)
+          ..files.add(http_pkg.MultipartFile.fromBytes('image', ref, filename: 'referencia${imageExtension(ref) ?? '.png'}'));
+        if (model.isNotEmpty) form.fields['model'] = model;
+        if (apiKey.isNotEmpty) form.headers['Authorization'] = 'Bearer $apiKey';
+        try {
+          final edited = await http_pkg.Response.fromStream(await http.send(form).timeout(timeout)).timeout(timeout);
+          if (edited.statusCode < 400) res = edited;
+          if (edited.statusCode == 401 || edited.statusCode == 403 || edited.statusCode == 429) {
+            throw ImageEngineException(_apiError(edited.statusCode, _json(edited)));
+          }
+        } on http_pkg.ClientException {
+          if (_cancelled) rethrow;
+        }
+      }
+      res ??= await http
           .post(
             endpoint(baseUrl),
             headers: {'Content-Type': 'application/json', if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey'},
@@ -263,6 +333,7 @@ class OpenAiImageEngine implements ImageEngine {
 
   @override
   void cancel() {
+    _cancelled = true;
     if (client == null) _active?.close();
   }
 }
@@ -288,13 +359,17 @@ class A1111Engine implements ImageEngine {
   @override
   bool get prefersEnglish => true;
   @override
+  bool get acceptsInitImage => true;
+  @override
+  bool get acceptsReference => false;
+  @override
   String? get problem => baseUrl.trim().isEmpty ? 'Escribe la dirección del servidor de imágenes en Ajustes' : null;
 
-  static Uri endpoint(String base) {
+  static Uri endpoint(String base, {bool img2img = false}) {
     var b = base.trim().replaceAll(RegExp(r'/+$'), '');
     if (!b.contains('://')) b = 'http://$b';
-    if (b.endsWith('/sdapi/v1/txt2img')) return Uri.parse(b);
-    return Uri.parse('$b/sdapi/v1/txt2img');
+    b = b.replaceAll(RegExp(r'/sdapi/v1/(txt2img|img2img)$'), '');
+    return Uri.parse('$b/sdapi/v1/${img2img ? 'img2img' : 'txt2img'}');
   }
 
   @override
@@ -306,9 +381,13 @@ class A1111Engine implements ImageEngine {
     try {
       final res = await http
           .post(
-            endpoint(baseUrl),
+            endpoint(baseUrl, img2img: request.initImage != null),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
+              if (request.initImage != null) ...{
+                'init_images': [base64Encode(request.initImage!)],
+                'denoising_strength': request.strength,
+              },
               'prompt': request.prompt,
               'negative_prompt': request.negative,
               'width': request.width,
