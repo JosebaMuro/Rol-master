@@ -14,6 +14,7 @@ import '../core/models.dart';
 import '../core/portable.dart';
 import '../core/scenes.dart';
 import '../core/settings.dart';
+import 'image_crop.dart';
 import 'image_engine.dart';
 import 'image_models.dart';
 
@@ -48,6 +49,11 @@ class ImageLibrary extends ChangeNotifier {
 
   /// Clave en la biblia: imagen de la galería fijada a mano en la mesa.
   static const pinnedKey = '_imagenFija';
+
+  /// Clave en la biblia: aspecto fijo de cada personaje (por nombre
+  /// normalizado), para que el retrato y el cuerpo entero sean la misma
+  /// persona: `{'fuente': …, 'es': …, 'en': …, 'semilla': …}`.
+  static const looksKey = '_aspecto';
   static const extensions = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
   static const negative = 'text, letters, watermark, signature, frame, blurry, deformed, extra limbs, low quality';
 
@@ -284,8 +290,19 @@ class ImageLibrary extends ChangeNotifier {
       ..description = description.trim()
       ..prompt = ''; // el texto para el generador se vuelve a escribir
     db.saveImage(r);
+    // El retrato y el cuerpo entero describen a la misma persona.
+    if (!r.isScene) {
+      final other = find(r.campaignId, _otherKind(r.kind), r.subject);
+      if (other != null) {
+        db.saveImage(other
+          ..description = r.description
+          ..prompt = '');
+      }
+    }
     notifyListeners();
   }
+
+  static String _otherKind(String kind) => kind == ImageRecord.portrait ? ImageRecord.fullBody : ImageRecord.portrait;
 
   /// Borra de disco las imágenes de una campaña (al borrar la campaña).
   void deleteCampaignFiles(int campaignId) {
@@ -466,11 +483,117 @@ class ImageLibrary extends ChangeNotifier {
     return h;
   }
 
+  // ------------------------------------------------- aspecto del personaje
+
+  Map<String, dynamic>? _look(Campaign c, String subject) {
+    final all = c.bible[looksKey];
+    final v = all is Map ? all[AppDatabase.normalize(subject)] : null;
+    return v is Map ? Map<String, dynamic>.from(v) : null;
+  }
+
+  void _saveLook(Campaign c, String subject, Map<String, dynamic> look) {
+    final all = c.bible[looksKey] is Map ? Map<String, dynamic>.from(c.bible[looksKey] as Map) : <String, dynamic>{};
+    all[AppDatabase.normalize(subject)] = look;
+    c.bible[looksKey] = all;
+    db.updateCampaign(c);
+  }
+
+  /// Semilla del personaje: la misma para su retrato y su cuerpo entero.
+  int seedOf(Campaign c, String subject) => (_look(c, subject)?['semilla'] as num?)?.toInt() ?? seedFor(c.id!, subject);
+
+  /// Semilla nueva para volver a dibujar al personaje de otra manera; se
+  /// guarda para que su otra imagen salga de la misma.
+  int _newSeed(Campaign c, String subject) {
+    final seed = Random().nextInt(0x7fffffff);
+    _saveLook(c, subject, (_look(c, subject) ?? {})..['semilla'] = seed);
+    return seed;
+  }
+
+  /// Aspecto fijo del personaje, en inglés o en español según el motor: la
+  /// IA lo escribe una vez con rasgos concretos (edad, pelo, ojos, ropa y
+  /// sus colores…) y se reutiliza en todas sus imágenes. Se vuelve a escribir
+  /// si cambia lo que se sabe de él. Sin IA, la descripción tal cual.
+  Future<String> appearance(Campaign c, String subject, {required bool english, String description = ''}) async {
+    final source = (description.trim().isNotEmpty ? description : descriptionOf(c, subject)).trim();
+    final lang = english ? 'en' : 'es';
+    final fingerprint = '${seedFor(0, source)}'; // huella estable de la descripción
+    var look = _look(c, subject) ?? <String, dynamic>{};
+    if ('${look['fuente'] ?? ''}' != fingerprint) {
+      // Lo que se sabe de él ha cambiado: el aspecto se vuelve a escribir
+      // (la semilla se mantiene).
+      look = {if (look['semilla'] != null) 'semilla': look['semilla'], 'fuente': fingerprint};
+    }
+    final known = '${look[lang] ?? ''}'.trim();
+    if (known.isNotEmpty) return known;
+    final written = await _writeAppearance(c, subject, source, english: english);
+    if (written == null) return source.isEmpty ? subject : (english ? source : '$subject: $source');
+    look[lang] = written;
+    _saveLook(c, subject, look);
+    return written;
+  }
+
+  Future<String?> _writeAppearance(Campaign c, String subject, String source, {required bool english}) async {
+    if (!llm.isReady) return null;
+    // Si el usuario puso él mismo una imagen del personaje y el modelo ve,
+    // el aspecto se saca de esa imagen.
+    final pictures = <String>[
+      if (llm.canSee)
+        for (final kind in [ImageRecord.portrait, ImageRecord.fullBody])
+          if (find(c.id!, kind, subject) case final r? when r.origin != 'generada' && fileFor(r) != null) r.path,
+    ];
+    final system = english
+        ? 'You design the fixed look of a tabletop RPG character so that an image generator draws exactly the same '
+            'person in a close-up portrait and in a full body picture. Give concrete, unambiguous traits: sex, '
+            'approximate age, build, skin tone, hair (colour, length, style), eye colour, facial hair, distinctive '
+            'marks (scars, tattoos, jewellery), every piece of clothing with its colour and material, accessories and '
+            'weapon if any. Comma-separated short phrases in English, 60 words at most. No proper names, no story, '
+            'no pose, no background, no framing, no text.'
+        : 'Diseñas el aspecto fijo de un personaje de rol para que un generador de imágenes dibuje exactamente a la '
+            'misma persona en un retrato de primer plano y en una imagen de cuerpo entero. Da rasgos concretos e '
+            'inequívocos: sexo, edad aproximada, complexión, tono de piel, pelo (color, largo, peinado), color de ojos, '
+            'vello facial, rasgos distintivos (cicatrices, tatuajes, joyas), cada prenda con su color y material, '
+            'accesorios y arma si la lleva. Frases cortas separadas por comas, en español, 60 palabras como máximo. '
+            'Sin nombres propios, sin historia, sin pose, sin fondo, sin encuadre, sin texto.';
+    final user = [
+      '${english ? 'Character' : 'Personaje'} «$subject» (${c.theme}, ${c.tone}).',
+      if (source.isNotEmpty) source,
+      if (pictures.isNotEmpty)
+        english ? 'The attached picture shows this character: describe what you see in it.' : 'La imagen adjunta es este personaje: describe lo que se ve en ella.',
+    ].join('\n');
+    try {
+      final j = await llm.json(
+        [LlmMessage.system(system), LlmMessage.user(user, images: pictures.take(1).toList())],
+        schema: {
+          'type': 'object',
+          'properties': {
+            'prompt': {'type': 'string'},
+          },
+          'required': ['prompt'],
+        },
+        maxTokens: 250,
+        temperature: 0.4,
+      );
+      final t = '${j['prompt'] ?? ''}'.trim();
+      return t.isEmpty ? null : t;
+    } catch (e) {
+      debugPrint('Aspecto del personaje: $e');
+      return null;
+    }
+  }
+
   /// Texto que se envía al generador para [r].
-  Future<String> buildPrompt(Campaign c, ImageRecord r, ImageEngine e) async {
+  /// [reference]: el motor recibe una imagen del mismo personaje.
+  Future<String> buildPrompt(Campaign c, ImageRecord r, ImageEngine e, {bool reference = false}) async {
     final english = e.prefersEnglish;
     var visual = r.prompt;
-    if (visual.isEmpty) {
+    if (!r.isScene) {
+      // Personajes: el mismo aspecto fijo en el retrato y en el cuerpo entero.
+      visual = await appearance(c, r.subject, english: english, description: r.description);
+      if (english && r.prompt != visual) {
+        r.prompt = visual;
+        db.saveImage(r);
+      }
+    } else if (visual.isEmpty) {
       final source = r.description.isEmpty ? r.subject : '${r.subject}: ${r.description}';
       visual = english ? (await _toEnglish(c, r, source) ?? source) : source;
       if (english && visual != source) {
@@ -482,18 +605,25 @@ class ImageLibrary extends ChangeNotifier {
     final world = [c.theme, c.tone].where((s) => s.trim().isNotEmpty).join(', ');
     if (english) {
       final frame = switch (r.kind) {
-        ImageRecord.portrait => 'portrait, head and shoulders close-up, face in focus, looking at viewer, plain dark background',
-        ImageRecord.fullBody => 'full body character concept art, single character standing, head to toe, plain neutral background',
+        ImageRecord.portrait => 'portrait, head and shoulders close-up, face in focus, looking at viewer, plain neutral background',
+        ImageRecord.fullBody => 'full body character concept art, single character standing, head to toe, whole figure visible, plain neutral background',
         _ => 'wide establishing shot, detailed environment, atmospheric, no text',
       };
-      return [frame, visual, world, style].where((s) => s.isNotEmpty).join(', ');
+      return [if (reference) 'the same character as in the reference image, identical face, hair and clothes', frame, visual, world, style]
+          .where((s) => s.isNotEmpty)
+          .join(', ');
     }
     final frame = switch (r.kind) {
-      ImageRecord.portrait => 'Retrato de $visual. Primer plano de cabeza y hombros, mirando al espectador, fondo liso oscuro.',
+      ImageRecord.portrait => 'Retrato de $visual. Primer plano de cabeza y hombros, mirando al espectador, fondo liso neutro.',
       ImageRecord.fullBody => 'Personaje de cuerpo entero, de pie, de la cabeza a los pies, un solo personaje sobre fondo liso neutro: $visual.',
       _ => 'Escena: $visual. Plano general del lugar, con ambiente, sin texto ni rótulos.',
     };
-    return [frame, if (world.isNotEmpty) 'Ambientación: $world.', if (style.isNotEmpty) 'Estilo: $style.'].join(' ');
+    return [
+      if (reference) 'El mismo personaje de la imagen de referencia, con la misma cara, pelo y ropa.',
+      frame,
+      if (world.isNotEmpty) 'Ambientación: $world.',
+      if (style.isNotEmpty) 'Estilo: $style.',
+    ].join(' ');
   }
 
   Future<String?> _toEnglish(Campaign c, ImageRecord r, String source) async {
@@ -535,7 +665,30 @@ class ImageLibrary extends ChangeNotifier {
     final (w, h) = sizeFor(r.kind, large: settings.imageLarge, small: e.id == 'local' && (Platform.isAndroid || _smallModel));
     if (!r.isScene && r.description.isEmpty) r.description = descriptionOf(c, r.subject);
     if (r.id == null) db.saveImage(r);
-    final prompt = await buildPrompt(c, r, e);
+    final seed = r.isScene
+        ? (fresh ? Random().nextInt(0x7fffffff) : seedFor(c.id!, r.subject))
+        : (fresh ? _newSeed(c, r.subject) : seedOf(c, r.subject));
+    // Si ya está la otra imagen del personaje, se parte de ella: el motor que
+    // admite referencias la recibe tal cual; si no, el retrato se saca del
+    // cuerpo entero (cabeza y hombros recortados) redibujándolo encima.
+    Uint8List? reference;
+    Uint8List? init;
+    if (!r.isScene) {
+      final other = fileOf(c.id!, _otherKind(r.kind), r.subject);
+      if (other != null) {
+        try {
+          final bytes = await other.readAsBytes();
+          if (e.acceptsReference) {
+            reference = bytes;
+          } else if (r.kind == ImageRecord.portrait && e.acceptsInitImage) {
+            init = await headCrop(bytes, w, h);
+          }
+        } catch (err) {
+          debugPrint('Imagen de partida: $err');
+        }
+      }
+    }
+    final prompt = await buildPrompt(c, r, e, reference: reference != null);
     _running = e;
     try {
       final bytes = await e.generate(ImageRequest(
@@ -543,13 +696,20 @@ class ImageLibrary extends ChangeNotifier {
         negative: negative,
         width: w,
         height: h,
-        seed: fresh ? Random().nextInt(0x7fffffff) : seedFor(c.id!, r.subject),
+        seed: seed,
+        initImage: init,
+        strength: portraitStrength,
+        reference: reference,
       ));
       return await setFromBytes(c.id!, r.kind, r.subject, bytes);
     } finally {
       _running = null;
     }
   }
+
+  /// Cuánto se redibuja el recorte del cuerpo entero al sacar el retrato:
+  /// lo bastante para dar detalle a la cara y poco para no cambiar de persona.
+  static const portraitStrength = 0.6;
 
   /// Lo que falta en la campaña: retrato y cuerpo entero de cada PJ y PNJ y
   /// las escenas apuntadas sin imagen. [kinds] limita los tipos.
@@ -558,7 +718,8 @@ class ImageLibrary extends ChangeNotifier {
     final out = <ImageRecord>[];
     bool wanted(String k) => kinds == null || kinds.contains(k);
     for (final s in subjects(c)) {
-      for (final kind in [ImageRecord.portrait, ImageRecord.fullBody]) {
+      // Primero el cuerpo entero: el retrato se saca de él.
+      for (final kind in [ImageRecord.fullBody, ImageRecord.portrait]) {
         if (!wanted(kind)) continue;
         final r = find(id, kind, s.name);
         if (fileFor(r) != null) continue;
@@ -574,10 +735,19 @@ class ImageLibrary extends ChangeNotifier {
   /// Genera todo lo que falta, de uno en uno. Devuelve cuántas ha hecho.
   Future<int> generateMissing(Campaign c, {Set<String>? kinds}) => _run(c, missing(c, kinds: kinds));
 
-  /// Genera una sola imagen dentro de la cola (con progreso y errores).
-  Future<int> generateOne(Campaign c, ImageRecord r, {bool fresh = false}) => _run(c, [r], fresh: fresh);
+  /// Genera una sola imagen dentro de la cola (con progreso y errores). Al
+  /// redibujar el cuerpo entero de un personaje, su retrato (si lo había
+  /// dibujado la app) se vuelve a sacar de él para que sigan siendo el mismo.
+  Future<int> generateOne(Campaign c, ImageRecord r, {bool fresh = false}) {
+    final queue = [r];
+    if (r.kind == ImageRecord.fullBody && c.id != null) {
+      final portrait = find(c.id!, ImageRecord.portrait, r.subject);
+      if (portrait != null && portrait.origin == 'generada' && fileFor(portrait) != null) queue.add(portrait);
+    }
+    return _run(c, queue, fresh: {if (fresh) r});
+  }
 
-  Future<int> _run(Campaign c, List<ImageRecord> queue, {bool fresh = false}) async {
+  Future<int> _run(Campaign c, List<ImageRecord> queue, {Set<ImageRecord> fresh = const {}}) async {
     if (busy || queue.isEmpty) return 0;
     final why = engineProblem;
     if (why != null) {
@@ -598,7 +768,7 @@ class ImageLibrary extends ChangeNotifier {
         current = '${ImageRecord.kindNames[r.kind]} de ${r.subject}';
         notifyListeners();
         try {
-          await generate(c, r, fresh: fresh);
+          await generate(c, r, fresh: fresh.contains(r));
           ok++;
           failures = 0;
         } catch (e) {
