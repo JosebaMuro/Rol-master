@@ -10,6 +10,7 @@ import 'graph_screen.dart';
 import 'logs_screen.dart';
 import 'npc_voices_screen.dart';
 import 'play_screen.dart';
+import 'sequel_screen.dart';
 
 class CampaignDetailScreen extends StatefulWidget {
   const CampaignDetailScreen({super.key, required this.campaignId});
@@ -50,6 +51,17 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                     s.images.deleteCampaignFiles(c.id!);
                     Navigator.pop(context);
                   }
+                } else if (v == 'sequel') {
+                  final next = await Navigator.push<Campaign>(
+                    context,
+                    MaterialPageRoute(builder: (_) => SequelScreen(campaignId: c.id!)),
+                  );
+                  if (next != null && context.mounted) {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => CampaignDetailScreen(campaignId: next.id!)),
+                    );
+                  }
                 } else if (v == 'story') {
                   await exportCampaignPackage(context, s, c);
                 } else if (v == 'export') {
@@ -60,6 +72,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                 }
               },
               itemBuilder: (_) => const [
+                PopupMenuItem(value: 'sequel', child: Text('Crear segunda parte')),
                 PopupMenuItem(value: 'story', child: Text('Exportar campaña completa (.rolpack)')),
                 PopupMenuItem(value: 'export', child: Text('Exportar registro (Markdown)')),
                 PopupMenuItem(value: 'delete', child: Text('Borrar campaña')),

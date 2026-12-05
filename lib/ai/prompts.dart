@@ -281,6 +281,43 @@ Requisitos: un antagonista con motivación comprensible, $acts actos con objetiv
 ''';
   }
 
+  /// Segunda parte de una campaña ya jugada (o importada).
+  static String sequelRequest({
+    required String previous,
+    required String theme,
+    required String tone,
+    required int acts,
+    required String ideas,
+    required List<CampaignPlayer> players,
+    required List<String> keep,
+    String title = '',
+  }) {
+    final ps = players
+        .map((p) => '${p.playerName} (${p.characterName.isEmpty ? 'personaje por definir' : p.characterName}'
+            '${p.characterSheet.isEmpty ? '' : ', ${p.characterSheet}'})')
+        .join('; ');
+    return '''
+Diseña la SEGUNDA PARTE de esta campaña de rol, en español. Es una continuación: los mismos personajes jugadores siguen la historia después de lo que pasó en la primera parte.
+
+=== PRIMERA PARTE (úsala como memoria; no la contradigas) ===
+$previous
+=== FIN DE LA PRIMERA PARTE ===
+
+- Género/tema: $theme
+- Tono: ${tone.isEmpty ? 'el mismo de la primera parte' : tone}
+- Número de actos: $acts
+${title.isEmpty ? '' : '- Título deseado: $title\n'}- Jugadores y personajes: $ps
+- Ideas del grupo para la continuación: ${ideas.isEmpty ? '(libre)' : ideas}
+- Personajes y escenarios comunes que pueden volver: ${keep.isEmpty ? '(ninguno: todo nuevo, pero en el mismo mundo)' : keep.join(', ')}
+
+Requisitos:
+- Respeta lo que ya pasó: quien murió sigue muerto (salvo que lo traigas de vuelta con una explicación), las deudas, promesas y enemistades siguen vigentes y los PNJ recuerdan cómo les trató el grupo.
+- Reutiliza los personajes y escenarios comunes que encajen, con su NOMBRE EXACTO, actualizando su papel, su objetivo y su relación con el grupo según lo ocurrido. Inclúyelos en "npcs" y "locations" junto a los nuevos.
+- Un conflicto nuevo que nazca de las consecuencias de la primera parte (un antagonista nuevo, o el antiguo transformado), $acts actos con objetivo y giro cada uno, entre 5 y 9 PNJ (comunes y nuevos, cada uno con secreto, objetivo propio y una descripción breve de su voz), 4-7 lugares, 2-3 facciones, secretos, pistas, varios finales y una escena de apertura ("opening") de 150-250 palabras que recuerde brevemente lo ocurrido y enganche a los personajes en la nueva historia.
+- El título debe dejar claro que es una continuación.
+''';
+  }
+
   static String summarizeRequest(String transcript) => '''
 Resume lo ocurrido en esta parte de la partida para la memoria del director: decisiones de los jugadores, PNJ conocidos y su actitud, pistas descubiertas, objetos obtenidos, heridas, deudas, promesas y cabos sueltos. Usa viñetas concisas en español. No inventes nada.
 

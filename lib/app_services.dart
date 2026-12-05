@@ -12,6 +12,7 @@ import 'ai/freellmapi/freellmapi_local.dart';
 import 'ai/llama_service.dart';
 import 'ai/memory/graph.dart';
 import 'ai/memory/rag.dart';
+import 'ai/sequel_builder.dart';
 import 'core/base_library.dart';
 import 'core/bundled_models.dart';
 import 'core/db.dart';
@@ -187,6 +188,15 @@ class AppServices {
         rag: rag,
         graph: graph,
         voiceAssigner: voices.assign,
+      );
+
+  SequelBuilder sequelBuilder() => SequelBuilder(
+        db: db,
+        llm: llm,
+        rag: rag,
+        graph: graph,
+        builder: campaignBuilder(),
+        root: dataRoot,
       );
 
   Future<void> dispose() async {
