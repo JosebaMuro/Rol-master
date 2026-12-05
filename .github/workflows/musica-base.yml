@@ -1,0 +1,34 @@
+name: Descargar la música de la biblioteca base
+
+# Baja las pistas de assets/base/musica.json (Kevin MacLeod, CC BY 4.0),
+# las recomprime a 96 kbps y las sube a la misma rama en un commit.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['assets/base/musica.json', 'tool/recursos_base/descargar_musica.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  musica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar y recomprimir
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          python tool/recursos_base/descargar_musica.py
+          du -sh assets/base/musica
+      - name: Commit
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/base/musica
+          if git diff --cached --quiet; then echo 'Nada nuevo'; exit 0; fi
+          git commit -m "Biblioteca base: música de Kevin MacLeod (CC BY 4.0)"
+          for i in 1 2 3 4; do git pull --rebase -q origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}" && exit 0; sleep 15; done
+          exit 1

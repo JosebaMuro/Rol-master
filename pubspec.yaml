@@ -91,6 +91,26 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Biblioteca base (fondos, retratos y cuerpo entero de PNJ, música): ver
+  # lib/core/base_library.dart y assets/base/LICENCIAS.md.
+  assets:
+    - assets/base/
+    - assets/base/imagenes/escenas/
+    - assets/base/imagenes/retratos/
+    - assets/base/imagenes/cuerpo/
+    - assets/base/musica/calma/
+    - assets/base/musica/ciudad/
+    - assets/base/musica/combate/
+    - assets/base/musica/exploracion/
+    - assets/base/musica/jefe-final/
+    - assets/base/musica/mazmorra/
+    - assets/base/musica/misterio/
+    - assets/base/musica/taberna/
+    - assets/base/musica/terror/
+    - assets/base/musica/tristeza/
+    - assets/base/musica/viaje/
+    - assets/base/musica/victoria/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

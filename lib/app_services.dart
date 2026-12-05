@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -12,6 +13,7 @@ import 'ai/llama_service.dart';
 import 'ai/memory/graph.dart';
 import 'ai/memory/rag.dart';
 import 'ai/sequel_builder.dart';
+import 'core/base_library.dart';
 import 'core/bundled_models.dart';
 import 'core/db.dart';
 import 'core/portable.dart';
@@ -44,6 +46,7 @@ class AppServices {
     required this.speech,
     required this.bundled,
     required this.images,
+    required this.base,
   });
 
   final AppSettings settings;
@@ -67,6 +70,8 @@ class AppServices {
   final BundledModels bundled;
   /// Retratos, cuerpos enteros y escenas, y el generador de imágenes.
   final ImageLibrary images;
+  /// Fondos, retratos de arquetipos y música que trae la app de serie.
+  final BaseLibrary base;
   /// Carpeta única con todos los datos (portable).
   final DataRoot dataRoot;
   String get dataDir => dataRoot.root;
@@ -134,8 +139,13 @@ class AppServices {
       ),
       bundled: BundledModels(root),
       images: ImageLibrary(db, llm, settings, root),
+      base: BaseLibrary(db, settings, root),
     );
     if (Platform.isAndroid) s._installBundled();
+    // Fondos y música de serie (sólo lo que falte; no repone lo que se quitó).
+    unawaited(s.base.install().then((n) {
+      if (n > 0) music.changed();
+    }));
     // Carga en segundo plano para no retrasar el arranque.
     voices.init();
     llm.init();

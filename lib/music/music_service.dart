@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/base_library.dart';
 import '../core/db.dart';
 import '../core/models.dart';
 import '../core/portable.dart';
@@ -150,13 +151,23 @@ class MusicService extends ChangeNotifier {
     try {
       await to.setVolume(0);
       await to.setReleaseMode(ReleaseMode.release);
-      await to.play(DeviceFileSource(dataRoot.resolve(t.path)));
+      await to.play(sourceFor(t.path));
       _crossFade(from, to);
     } catch (e) {
       debugPrint('No se pudo reproducir ${t.path}: $e');
       playing = false;
       notifyListeners();
     }
+  }
+
+  /// Las pistas de la biblioteca base suenan desde los assets de la app
+  /// (ruta `asset:assets/base/musica/…`); las demás, desde la carpeta de datos.
+  Source sourceFor(String stored) {
+    if (stored.startsWith(BaseLibrary.assetPrefix)) {
+      final key = stored.substring(BaseLibrary.assetPrefix.length);
+      return AssetSource(key.startsWith('assets/') ? key.substring('assets/'.length) : key);
+    }
+    return DeviceFileSource(dataRoot.resolve(stored));
   }
 
   void _crossFade(AudioPlayer from, AudioPlayer to, {Duration duration = const Duration(milliseconds: 2500)}) {

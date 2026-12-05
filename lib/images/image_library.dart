@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../ai/llm.dart';
+import '../core/base_library.dart';
 import '../core/bundled_models.dart';
 import '../core/db.dart';
 import '../core/downloader.dart';
@@ -275,7 +276,10 @@ class ImageLibrary extends ChangeNotifier {
   /// que se pida borrarla del todo con [forget].
   void remove(ImageRecord r, {bool forget = false}) {
     _deleteFile(r.path);
-    if (forget || !r.isScene) {
+    if (!forget && !r.isScene && r.origin == BaseLibrary.origin && r.id != null) {
+      // Se queda vacía y apuntada como base, para no volver a ponerla sola.
+      db.saveImage(r..path = '');
+    } else if (forget || !r.isScene) {
       if (r.id != null) db.deleteImage(r.id!);
     } else {
       db.saveImage(r
@@ -674,7 +678,9 @@ class ImageLibrary extends ChangeNotifier {
     Uint8List? reference;
     Uint8List? init;
     if (!r.isScene) {
-      final other = fileOf(c.id!, _otherKind(r.kind), r.subject);
+      // La imagen de arquetipo de la biblioteca base no es esta persona: no sirve de partida.
+      final otherRec = find(c.id!, _otherKind(r.kind), r.subject);
+      final other = otherRec?.origin == BaseLibrary.origin ? null : fileFor(otherRec);
       if (other != null) {
         try {
           final bytes = await other.readAsBytes();
@@ -707,6 +713,47 @@ class ImageLibrary extends ChangeNotifier {
     }
   }
 
+  /// Pone a cada PNJ sin retrato o sin cuerpo entero la imagen del
+  /// arquetipo que le corresponde de la biblioteca base (guerrera, posadero,
+  /// orco…). Se copian a la campaña con origen [BaseLibrary.origin], así que
+  /// viajan en el `.rolpack` y el usuario las puede cambiar o generar otras.
+  /// Devuelve cuántas ha puesto.
+  Future<int> assignBaseImages(Campaign c, BaseLibrary base) async {
+    if (!settings.baseNpcImages || c.id == null || _assigning) return 0;
+    _assigning = true;
+    var n = 0;
+    try {
+      n = await _assignBase(c, base);
+    } finally {
+      _assigning = false;
+    }
+    return n;
+  }
+
+  bool _assigning = false;
+
+  Future<int> _assignBase(Campaign c, BaseLibrary base) async {
+    var n = 0;
+    for (final s in subjects(c)) {
+      if (s.player) continue;
+      String? id;
+      for (final kind in [ImageRecord.portrait, ImageRecord.fullBody]) {
+        final r = find(c.id!, kind, s.name);
+        if (r != null && (r.path.isNotEmpty || r.origin == BaseLibrary.origin)) continue; // ya tiene, o la quitaron a mano
+        id ??= BaseLibrary.archetypeFor(s.name, s.description);
+        final bytes = await base.characterImage(id, fullBody: kind == ImageRecord.fullBody);
+        if (bytes == null) continue;
+        final rec = await setFromBytes(c.id!, kind, s.name, bytes, origin: BaseLibrary.origin);
+        if (rec.description.isEmpty && s.description.isNotEmpty) {
+          rec.description = s.description;
+          db.saveImage(rec);
+        }
+        n++;
+      }
+    }
+    return n;
+  }
+
   /// Cuánto se redibuja el recorte del cuerpo entero al sacar el retrato:
   /// lo bastante para dar detalle a la cara y poco para no cambiar de persona.
   static const portraitStrength = 0.6;
@@ -722,7 +769,8 @@ class ImageLibrary extends ChangeNotifier {
       for (final kind in [ImageRecord.fullBody, ImageRecord.portrait]) {
         if (!wanted(kind)) continue;
         final r = find(id, kind, s.name);
-        if (fileFor(r) != null) continue;
+        // Las de la biblioteca base son provisionales: el generador las sustituye.
+        if (fileFor(r) != null && r!.origin != BaseLibrary.origin) continue;
         out.add(r ?? ImageRecord(campaignId: id, kind: kind, subject: s.name, description: s.description));
       }
     }
@@ -742,7 +790,7 @@ class ImageLibrary extends ChangeNotifier {
     final queue = [r];
     if (r.kind == ImageRecord.fullBody && c.id != null) {
       final portrait = find(c.id!, ImageRecord.portrait, r.subject);
-      if (portrait != null && portrait.origin == 'generada' && fileFor(portrait) != null) queue.add(portrait);
+      if (portrait != null && (portrait.origin == 'generada' || portrait.origin == BaseLibrary.origin) && fileFor(portrait) != null) queue.add(portrait);
     }
     return _run(c, queue, fresh: {if (fresh) r});
   }
