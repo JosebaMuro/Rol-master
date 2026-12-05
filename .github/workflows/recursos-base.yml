@@ -1,0 +1,92 @@
+name: Generar imágenes de la biblioteca base
+
+# Dibuja en CPU, con stable-diffusion.cpp y Z-Image Turbo (Apache 2.0), los
+# fondos de escena, retratos y figuras de cuerpo entero que trae la app
+# (assets/base/imagenes) y los sube a la misma rama en un commit.
+# Se lanza sólo cuando cambia el catálogo (tool/recursos_base/generar_imagenes.py)
+# o a mano; con «solo» se rehacen sólo esos ids.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['tool/recursos_base/generar_imagenes.py']
+  workflow_dispatch:
+    inputs:
+      solo:
+        description: 'Ids separados por comas (vacío = todas)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  SDCPP_COMMIT: fd21ecf
+  TROZOS: 16
+
+jobs:
+  generar:
+    name: Dibujar (trozo ${{ matrix.trozo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        trozo: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar sd-cli (CPU)
+        run: |
+          set -e
+          git clone -q https://github.com/leejet/stable-diffusion.cpp /tmp/sdcpp
+          cd /tmp/sdcpp
+          git checkout -q "$SDCPP_COMMIT"
+          git submodule update --init ggml
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DSD_WEBP=OFF -DSD_WEBM=OFF
+          cmake --build build --target sd-cli -j "$(nproc)"
+          cp "$(find build -type f -name sd-cli | head -1)" /tmp/sd-cli
+      - name: Descargar Z-Image Turbo
+        run: |
+          set -e
+          mkdir -p /tmp/modelos && cd /tmp/modelos
+          dl() { curl -fL --retry 8 --retry-delay 10 -o "$1" "$2"; }
+          dl z_image_turbo-Q4_K.gguf https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf
+          dl Qwen3-4B-Instruct-2507-Q4_K_M.gguf https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+          dl ae.safetensors https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors
+          ls -la
+      - name: Dibujar
+        run: |
+          pip install -q pillow
+          python tool/recursos_base/generar_imagenes.py --sd /tmp/sd-cli --modelos /tmp/modelos \
+            --salida salida --trozo ${{ matrix.trozo }} --trozos $TROZOS --solo "${{ inputs.solo }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: imagenes-${{ matrix.trozo }}
+          path: salida/**/*.jpg
+          if-no-files-found: ignore
+
+  subir:
+    name: Subir las imágenes a la rama
+    needs: generar
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: imagenes-*
+          path: /tmp/imagenes
+          merge-multiple: true
+      - name: Commit
+        run: |
+          set -e
+          mkdir -p assets/base/imagenes
+          cp -r /tmp/imagenes/* assets/base/imagenes/ || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/base/imagenes
+          if git diff --cached --quiet; then echo 'Nada nuevo'; exit 0; fi
+          git commit -m "Biblioteca base: imágenes generadas con Z-Image Turbo (${{ github.run_id }})"
+          for i in 1 2 3 4; do git pull --rebase -q origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}" && exit 0; sleep 10; done
+          exit 1
