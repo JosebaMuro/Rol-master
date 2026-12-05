@@ -83,6 +83,8 @@ class _PlayScreenState extends State<PlayScreen> {
     _reload();
     // Apunta en la galería los lugares de la historia que aún no tienen escena.
     if (s.images.scenes(campaign.id!).isEmpty) unawaited(s.images.planScenes(campaign, useAi: false));
+    // PNJ sin imagen: retrato y cuerpo entero de su arquetipo (biblioteca base).
+    unawaited(s.images.assignBaseImages(campaign, s.base));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final first = _messages.where((m) => m.role != MessageRole.player).lastOrNull;
       if (first != null && _messages.length <= 2) _speak(first);
@@ -204,6 +206,7 @@ class _PlayScreenState extends State<PlayScreen> {
     campaign = s.db.campaign(campaign.id!)!;
     // Lugar nuevo: se apunta su escena y, si hay generador, se dibuja sola.
     s.images.noteLocation(campaign, narration: m.content);
+    unawaited(s.images.assignBaseImages(campaign, s.base));
     _speakParsed(parsed);
     if (parsed.musicSuggestion != null) {
       final sit = s.music.situationByName(parsed.musicSuggestion!);

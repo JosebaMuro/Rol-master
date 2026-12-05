@@ -152,6 +152,11 @@ class AppSettings extends ChangeNotifier {
   set imageLarge(bool v) => _set('imageLarge', v);
 
   /// Generar sola la imagen de cada escena nueva durante la partida.
+  /// Poner a los PNJ sin imagen el retrato y el cuerpo entero de su
+  /// arquetipo de la biblioteca base.
+  bool get baseNpcImages => _prefs.getBool('baseNpcImages') ?? true;
+  set baseNpcImages(bool v) => _set('baseNpcImages', v);
+
   bool get imageAuto => _prefs.getBool('imageAuto') ?? true;
   set imageAuto(bool v) => _set('imageAuto', v);
 
