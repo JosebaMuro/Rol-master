@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'campaign_package_ui.dart';
+import 'campaign_pdf_ui.dart';
 import 'gallery_screen.dart';
 import 'graph_screen.dart';
 import 'logs_screen.dart';
@@ -62,6 +63,8 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                       MaterialPageRoute(builder: (_) => CampaignDetailScreen(campaignId: next.id!)),
                     );
                   }
+                } else if (v == 'pdf') {
+                  await exportCampaignPdf(context, s, c);
                 } else if (v == 'story') {
                   await exportCampaignPackage(context, s, c);
                 } else if (v == 'export') {
@@ -73,6 +76,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'sequel', child: Text('Crear segunda parte')),
+                PopupMenuItem(value: 'pdf', child: Text('PDF ilustrado (historia, imágenes y personajes)')),
                 PopupMenuItem(value: 'story', child: Text('Exportar campaña completa (.rolpack)')),
                 PopupMenuItem(value: 'export', child: Text('Exportar registro (Markdown)')),
                 PopupMenuItem(value: 'delete', child: Text('Borrar campaña')),

@@ -48,6 +48,10 @@ class ImageLibrary extends ChangeNotifier {
   /// Motor fijo (para pruebas).
   final ImageEngine? Function()? engineOverride;
 
+  /// Se llama al terminar una tanda de imágenes en la que se dibujó alguna
+  /// (para rehacer el PDF de la campaña).
+  void Function(Campaign c)? onBatchDone;
+
   /// Clave en la biblia: imagen de la galería fijada a mano en la mesa.
   static const pinnedKey = '_imagenFija';
 
@@ -832,6 +836,7 @@ class ImageLibrary extends ChangeNotifier {
       current = '';
       notifyListeners();
     }
+    if (ok > 0) onBatchDone?.call(c);
     return ok;
   }
 

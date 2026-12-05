@@ -157,6 +157,11 @@ class AppSettings extends ChangeNotifier {
   bool get baseNpcImages => _prefs.getBool('baseNpcImages') ?? true;
   set baseNpcImages(bool v) => _set('baseNpcImages', v);
 
+  /// Crear el PDF ilustrado al generar una campaña y rehacerlo cuando se
+  /// terminan de dibujar sus imágenes.
+  bool get campaignPdf => _prefs.getBool('campaignPdf') ?? true;
+  set campaignPdf(bool v) => _set('campaignPdf', v);
+
   bool get imageAuto => _prefs.getBool('imageAuto') ?? true;
   set imageAuto(bool v) => _set('imageAuto', v);
 

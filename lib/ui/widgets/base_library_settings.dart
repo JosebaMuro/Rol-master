@@ -27,6 +27,13 @@ class BaseLibrarySection extends StatelessWidget {
         value: st.baseNpcImages,
         onChanged: (v) => st.baseNpcImages = v,
       ),
+      SwitchListTile(
+        title: const Text('PDF ilustrado de cada campaña'),
+        subtitle: const Text('Al crear una campaña se crea también un PDF con la historia, las escenas, los mapas y las fichas '
+            'de los personajes; se rehace solo al terminar de dibujar imágenes. Está en la carpeta «exportaciones».'),
+        value: st.campaignPdf,
+        onChanged: (v) => st.campaignPdf = v,
+      ),
       ListTile(
         leading: const Icon(Icons.restore),
         title: const Text('Volver a poner los fondos y la música de serie'),
