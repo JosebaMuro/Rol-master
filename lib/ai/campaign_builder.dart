@@ -156,4 +156,5 @@ class CampaignBuilder {
 
   static String _s(Object? v) => (v ?? '').toString().trim();
   static List<Map> _list(Object? v) => v is List ? v.whereType<Map>().toList() : const [];
+  static List<Map> listOf(Object? v) => _list(v);
 }
