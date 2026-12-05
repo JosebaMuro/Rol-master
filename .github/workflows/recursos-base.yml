@@ -4,12 +4,13 @@ name: Generar imágenes de la biblioteca base
 # fondos de escena, retratos y figuras de cuerpo entero que trae la app
 # (assets/base/imagenes) y los sube a la misma rama en un commit.
 # Se lanza sólo cuando cambia el catálogo (tool/recursos_base/generar_imagenes.py)
-# o a mano; con «solo» se rehacen sólo esos ids.
+# o a mano; sólo se dibujan las imágenes nuevas o cuyo prompt ha cambiado
+# (tool/recursos_base/prompts.json); con «solo» se rehacen esos ids.
 
 on:
   push:
     branches-ignore: [main]
-    paths: ['tool/recursos_base/generar_imagenes.py']
+    paths: ['tool/recursos_base/generar_imagenes.py', 'tool/recursos_base/prompts.json']
   workflow_dispatch:
     inputs:
       solo:
@@ -35,7 +36,14 @@ jobs:
         trozo: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v4
+      - name: ¿Hay algo que dibujar en este trozo?
+        id: plan
+        run: |
+          n=$(python tool/recursos_base/generar_imagenes.py --lista --trozo ${{ matrix.trozo }} --trozos $TROZOS --solo "${{ inputs.solo }}" | python -c 'import json,sys; print(len(json.load(sys.stdin)))')
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+          echo "$n imágenes"
       - name: Compilar sd-cli (CPU)
+        if: steps.plan.outputs.n != '0'
         run: |
           set -e
           git clone -q https://github.com/leejet/stable-diffusion.cpp /tmp/sdcpp
@@ -46,6 +54,7 @@ jobs:
           cmake --build build --target sd-cli -j "$(nproc)"
           cp "$(find build -type f -name sd-cli | head -1)" /tmp/sd-cli
       - name: Descargar Z-Image Turbo
+        if: steps.plan.outputs.n != '0'
         run: |
           set -e
           mkdir -p /tmp/modelos && cd /tmp/modelos
@@ -55,6 +64,7 @@ jobs:
           dl ae.safetensors https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors
           ls -la
       - name: Dibujar
+        if: steps.plan.outputs.n != '0'
         run: |
           pip install -q pillow
           python tool/recursos_base/generar_imagenes.py --sd /tmp/sd-cli --modelos /tmp/modelos \
@@ -83,9 +93,10 @@ jobs:
           set -e
           mkdir -p assets/base/imagenes
           cp -r /tmp/imagenes/* assets/base/imagenes/ || true
+          python tool/recursos_base/generar_imagenes.py --registrar
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add assets/base/imagenes
+          git add assets/base/imagenes tool/recursos_base/prompts.json
           if git diff --cached --quiet; then echo 'Nada nuevo'; exit 0; fi
           git commit -m "Biblioteca base: imágenes generadas con Z-Image Turbo (${{ github.run_id }})"
           for i in 1 2 3 4; do git pull --rebase -q origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}" && exit 0; sleep 10; done

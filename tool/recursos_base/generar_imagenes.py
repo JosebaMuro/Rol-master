@@ -15,6 +15,7 @@ El catálogo (ids) tiene que coincidir con `lib/core/base_library.dart`
 """
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -75,7 +76,7 @@ ARQUETIPOS = {
                 'a female city guard in a chainmail tunic and a helmet, holding a halberd'),
     'herrero': ('a burly male blacksmith with a leather apron, soot-covered arms and a hammer',
                 'a strong female blacksmith with a leather apron, soot-covered arms and a hammer'),
-    'marinero': ('a weathered male pirate sailor with a bandana, a cutlass and a long coat',
+    'marinero': ('a weathered old male sailor with a short grey beard, a knitted wool cap, a striped shirt, a coil of rope and a cutlass',
                  'a weathered female pirate captain with a tricorn hat, a cutlass and a long coat'),
     'nigromante': ('a sinister male necromancer in black robes with a skull staff and pale skin',
                    'a sinister female necromancer in black robes with a skull staff and pale skin'),
@@ -102,6 +103,36 @@ ARQUETIPOS = {
     'fantasma': ('a translucent glowing ghost of a woman in a tattered dress, ethereal blue light', None),
     'dragon': ('a majestic red dragon with scales, horns, spread wings and smoke from its nostrils', None),
 }
+
+# Huella del prompt de cada imagen ya generada: al cambiar el catálogo sólo
+# se vuelven a dibujar las que cambian (o faltan).
+REGISTRO = os.path.join(os.path.dirname(__file__), 'prompts.json')
+ASSETS = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'base', 'imagenes')
+
+
+def huella(t):
+    return hashlib.sha1(json.dumps(t).encode()).hexdigest()[:12]
+
+
+def registrar():
+    """Apunta la huella de cada imagen que ya está en assets."""
+    reg = {}
+    for t in trabajos():
+        if os.path.exists(os.path.join(ASSETS, t[0], f'{t[1]}.jpg')):
+            reg[f'{t[0]}/{t[1]}'] = huella(t)
+    with open(REGISTRO, 'w', encoding='utf-8') as f:
+        json.dump(reg, f, indent=1, sort_keys=True)
+    print(len(reg), 'imágenes registradas')
+
+
+def pendientes():
+    try:
+        reg = json.load(open(REGISTRO, encoding='utf-8'))
+    except FileNotFoundError:
+        reg = {}
+    return [t for t in trabajos()
+            if reg.get(f'{t[0]}/{t[1]}') != huella(t) or not os.path.exists(os.path.join(ASSETS, t[0], f'{t[1]}.jpg'))]
+
 
 RETRATO = (512, 512)
 CUERPO = (512, 768)
@@ -137,17 +168,22 @@ def main():
     ap.add_argument('--solo', default='', help='ids separados por comas (para pruebas)')
     ap.add_argument('--pasos', type=int, default=8)
     ap.add_argument('--lista', action='store_true')
+    ap.add_argument('--registrar', action='store_true', help='apunta las huellas de lo que hay en assets')
+    ap.add_argument('--todas', action='store_true', help='rehace también las que no han cambiado')
     args = ap.parse_args()
 
-    todo = trabajos()
-    if args.lista:
-        print(json.dumps([t[:2] for t in todo]))
-        print(len(todo), 'imágenes', file=sys.stderr)
+    if args.registrar:
+        registrar()
         return
+    todo = trabajos() if args.todas else pendientes()
     if args.solo:
         ids = set(args.solo.split(','))
-        todo = [t for t in todo if t[1] in ids]
+        todo = [t for t in trabajos() if t[1] in ids]
     mio = [t for n, t in enumerate(todo) if n % args.trozos == args.trozo]
+    if args.lista:
+        print(json.dumps([t[:2] for t in mio]))
+        print(len(mio), 'imágenes', file=sys.stderr)
+        return
 
     from PIL import Image  # noqa: PLC0415
 
