@@ -1,0 +1,245 @@
+{
+ "version": 1,
+ "pistas": [
+  {
+   "situacion": "Exploración",
+   "titulo": "Teller of the Tales",
+   "fichero": "exploracion/teller-of-the-tales.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Teller%20of%20the%20Tales.mp3",
+   "isrc": "USUAN1400020",
+   "duracion": "03:32"
+  },
+  {
+   "situacion": "Exploración",
+   "titulo": "Skye Cuillin",
+   "fichero": "exploracion/skye-cuillin.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Skye%20Cuillin.mp3",
+   "isrc": "USUAN1100346",
+   "duracion": "03:13"
+  },
+  {
+   "situacion": "Combate",
+   "titulo": "Five Armies",
+   "fichero": "combate/five-armies.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Five%20Armies.mp3",
+   "isrc": "USUAN1100875",
+   "duracion": "02:36"
+  },
+  {
+   "situacion": "Combate",
+   "titulo": "Rynos Theme",
+   "fichero": "combate/rynos-theme.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rynos%20Theme.mp3",
+   "isrc": "USUAN1600016",
+   "duracion": "03:06"
+  },
+  {
+   "situacion": "Jefe final",
+   "titulo": "Volatile Reaction",
+   "fichero": "jefe-final/volatile-reaction.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Volatile%20Reaction.mp3",
+   "isrc": "USUAN1400039",
+   "duracion": "02:45"
+  },
+  {
+   "situacion": "Jefe final",
+   "titulo": "Clash Defiant",
+   "fichero": "jefe-final/clash-defiant.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Clash%20Defiant.mp3",
+   "isrc": "USUAN1600003",
+   "duracion": "06:16"
+  },
+  {
+   "situacion": "Taberna",
+   "titulo": "The Britons",
+   "fichero": "taberna/the-britons.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/The%20Britons.mp3",
+   "isrc": "USUAN2600004",
+   "duracion": "05:07"
+  },
+  {
+   "situacion": "Taberna",
+   "titulo": "Master of the Feast",
+   "fichero": "taberna/master-of-the-feast.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Master%20of%20the%20Feast.mp3",
+   "isrc": "USUAN1400019",
+   "duracion": "03:48"
+  },
+  {
+   "situacion": "Ciudad",
+   "titulo": "Thatched Villagers",
+   "fichero": "ciudad/thatched-villagers.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Thatched%20Villagers.mp3",
+   "isrc": "USUAN1100720",
+   "duracion": "04:05"
+  },
+  {
+   "situacion": "Ciudad",
+   "titulo": "Village Consort",
+   "fichero": "ciudad/village-consort.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Village%20Consort.mp3",
+   "isrc": "USUAN1700007",
+   "duracion": "03:35"
+  },
+  {
+   "situacion": "Viaje",
+   "titulo": "Lord of the Land",
+   "fichero": "viaje/lord-of-the-land.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lord%20of%20the%20Land.mp3",
+   "isrc": "USUAN1400022",
+   "duracion": "03:06"
+  },
+  {
+   "situacion": "Viaje",
+   "titulo": "Celtic Impulse",
+   "fichero": "viaje/celtic-impulse.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Celtic%20Impulse.mp3",
+   "isrc": "USUAN1100297",
+   "duracion": "02:38"
+  },
+  {
+   "situacion": "Mazmorra",
+   "titulo": "Ossuary 6 - Air",
+   "fichero": "mazmorra/ossuary-6-air.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ossuary%206%20-%20Air.mp3",
+   "isrc": "USUAN1500048",
+   "duracion": "04:10"
+  },
+  {
+   "situacion": "Mazmorra",
+   "titulo": "Dark Fog",
+   "fichero": "mazmorra/dark-fog.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dark%20Fog.mp3",
+   "isrc": "USUAN1300031",
+   "duracion": "03:59"
+  },
+  {
+   "situacion": "Misterio",
+   "titulo": "Moonlight Hall",
+   "fichero": "misterio/moonlight-hall.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Moonlight%20Hall.mp3",
+   "isrc": "USUAN1200095",
+   "duracion": "03:18"
+  },
+  {
+   "situacion": "Misterio",
+   "titulo": "Rites",
+   "fichero": "misterio/rites.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rites.mp3",
+   "isrc": "USUAN1100722",
+   "duracion": "02:07"
+  },
+  {
+   "situacion": "Terror",
+   "titulo": "Unseen Horrors",
+   "fichero": "terror/unseen-horrors.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Unseen%20Horrors.mp3",
+   "isrc": "USUAN1400043",
+   "duracion": "04:11"
+  },
+  {
+   "situacion": "Terror",
+   "titulo": "Gathering Darkness",
+   "fichero": "terror/gathering-darkness.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gathering%20Darkness.mp3",
+   "isrc": "USUAN1100849",
+   "duracion": "04:25"
+  },
+  {
+   "situacion": "Tristeza",
+   "titulo": "Sad Trio",
+   "fichero": "tristeza/sad-trio.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sad%20Trio.mp3",
+   "isrc": "USUAN1100089",
+   "duracion": "04:12"
+  },
+  {
+   "situacion": "Tristeza",
+   "titulo": "Heartbreaking",
+   "fichero": "tristeza/heartbreaking.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heartbreaking.mp3",
+   "isrc": "USUAN1100208",
+   "duracion": "01:36"
+  },
+  {
+   "situacion": "Victoria",
+   "titulo": "Heroic Age",
+   "fichero": "victoria/heroic-age.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heroic%20Age.mp3",
+   "isrc": "USUAN1100848",
+   "duracion": "01:37"
+  },
+  {
+   "situacion": "Victoria",
+   "titulo": "Thaxted (Holst)",
+   "fichero": "victoria/thaxted-holst.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Thaxted.mp3",
+   "isrc": "USUAN1100051",
+   "duracion": "02:33"
+  },
+  {
+   "situacion": "Calma",
+   "titulo": "Midnight Tale",
+   "fichero": "calma/midnight-tale.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Midnight%20Tale.mp3",
+   "isrc": "USUAN1900004",
+   "duracion": "02:42"
+  },
+  {
+   "situacion": "Calma",
+   "titulo": "Dreamer",
+   "fichero": "calma/dreamer.mp3",
+   "autor": "Kevin MacLeod",
+   "licencia": "CC BY 4.0",
+   "fuente": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dreamer.mp3",
+   "isrc": "USUAN1600043",
+   "duracion": "03:24"
+  }
+ ]
+}
