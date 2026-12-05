@@ -17,8 +17,11 @@ import struct
 import sys
 import tarfile
 
-# nombres que ya existen en el APK o en el sistema: se renombran igualmente
-CLASH = {"libc++_shared.so": "libcxxtermux.so"}
+# nombres que ya existen en el APK o en el sistema: se renombran igualmente.
+# libsqlite3.so también la mete el paquete sqlite3 de Dart (compilada sin
+# sqlite3_set_authorizer y otras funciones que pide Node): si se llamaran
+# igual, Gradle se queda con una sola y Node no arranca.
+CLASH = {"libc++_shared.so": "libcxxtermux.so", "libsqlite3.so": "libsqlt3tx.so"}
 
 
 def new_name(n):
@@ -130,6 +133,9 @@ def main():
         missing = [n for n in nd if n not in names and n not in system]
         if missing:
             print(f"aviso: {f} pide {missing}", file=sys.stderr)
+    # lista de lo que hay que encontrar intacto dentro del APK (lo comprueba el CI)
+    with open(os.path.join(jni, "..", "freellmapi-libs.txt"), "w") as f:
+        f.write("\n".join(["libnode.so"] + sorted(mapping.values())) + "\n")
     print("listo:", len(libs) + 1, "ficheros en", jni)
 
 
