@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../ai/story_mix.dart';
 import '../core/db.dart';
 import '../core/models.dart';
 import '../core/portable.dart';
@@ -157,6 +158,7 @@ class CampaignPdfExporter extends ChangeNotifier {
         fields: [
           if (isVillain) ('Motivación', _s(villainMap['motivation'])),
           if (bn.isEmpty && !isVillain) ('Quién es', n.description) else ('Personalidad', _s(bn['personality'])),
+          ('Trasfondo', _s(bn['backstory'])),
           ('Objetivo', n.goal.isNotEmpty ? n.goal : _s(bn['goal'])),
           ('Actitud hacia el grupo', Npc.attitudeNames[n.attitude] ?? ''),
           ('Voz', n.voiceHint.isNotEmpty ? n.voiceHint : _s(bn['voice'])),
@@ -232,6 +234,15 @@ class CampaignPdfExporter extends ChangeNotifier {
       }
       acts.add((_s(a['title']), _s(a['summary']), _s(a['goal']), _s(a['twist']), pic));
     }
+    final actPhases = [for (final a in c.acts) _s(a['phase'])];
+    final actScenes = [
+      for (final a in c.acts)
+        [
+          for (final sc in _maps(a['scenes']))
+            (StoryMix.typeOf(_s(sc['type'])).name, _s(sc['title']), _s(sc['description'])),
+        ],
+    ];
+    final rhythm = StoryMix.fromJson(b['mezcla'])?.weightsText() ?? '';
 
     // Mapas.
     final mapPages = <PdfMapPage>[];
@@ -254,6 +265,9 @@ class CampaignPdfExporter extends ChangeNotifier {
       hook: _s(b['hook']),
       setting: c.setting,
       acts: acts,
+      actPhases: actPhases,
+      actScenes: actScenes,
+      rhythm: rhythm,
       villain: villain,
       players: players,
       npcs: npcs,

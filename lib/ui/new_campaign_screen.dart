@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../ai/ai_engine.dart';
+import '../ai/story_mix.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'campaign_detail_screen.dart';
@@ -43,6 +44,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
   final _customTheme = TextEditingController();
   String _tone = tones.first;
   int _acts = 3;
+  StoryMix _mix = StoryMix.roll(acts: 3);
   final _title = TextEditingController();
   final _ideas = TextEditingController();
   final _rows = [_PlayerRow()];
@@ -98,11 +100,17 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
                   max: 6,
                   divisions: 5,
                   label: '$_acts',
-                  onChanged: (v) => setState(() => _acts = v.round()),
+                  onChanged: (v) => setState(() {
+                    _acts = v.round();
+                    // Misma semilla: se mantiene el reparto y se rehace el plan de escenas.
+                    _mix = StoryMix.roll(acts: _acts, seed: _mix.seed);
+                  }),
                 ),
               ),
               Text('$_acts'),
             ]),
+            _mixCard(context),
+            const SizedBox(height: 12),
             TextField(controller: _title, decoration: const InputDecoration(labelText: 'Título (opcional)')),
             const SizedBox(height: 12),
             TextField(
@@ -201,6 +209,37 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
     return out;
   }
 
+  /// Reparto de escenas sorteado: se ve antes de crear y se puede volver a sortear.
+  Widget _mixCard(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final sorted = _mix.weights.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('Ritmo de la historia (sorteado)', style: t.titleSmall)),
+            IconButton(
+              tooltip: 'Volver a sortear',
+              icon: const Icon(Icons.casino),
+              onPressed: () => setState(() => _mix = StoryMix.roll(acts: _acts)),
+            ),
+          ]),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final e in sorted)
+              Chip(
+                visualDensity: VisualDensity.compact,
+                label: Text('${StoryMix.typeOf(e.key).name} ${(e.value * 100).round()} %'),
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Text('Inicio, nudo y final con humor, sobresaltos, acción y combate siempre presentes. '
+              'Sorpresas: ${_mix.ingredients.join('; ')}.', style: t.bodySmall),
+        ]),
+      ),
+    );
+  }
+
   String get _effectiveTheme => _customTheme.text.trim().isEmpty ? _theme : _customTheme.text.trim();
 
   Future<void> _create() async {
@@ -221,6 +260,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             ideas: _ideas.text.trim(),
             players: players,
             title: _title.text.trim(),
+            mix: _mix,
             onStep: (s) => mounted ? setState(() => _step = s) : null,
           );
       if (!mounted) return;

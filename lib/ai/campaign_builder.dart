@@ -7,6 +7,7 @@ import 'llm.dart';
 import 'memory/graph.dart';
 import 'memory/rag.dart';
 import 'prompts.dart';
+import 'story_mix.dart';
 
 /// Genera una campaña completa (la "biblia") con la IA y la vuelca en la
 /// base de datos, el grafo de conocimiento y la memoria RAG.
@@ -31,12 +32,15 @@ class CampaignBuilder {
     required String ideas,
     required List<CampaignPlayer> players,
     String title = '',
+    StoryMix? mix,
     void Function(String step)? onStep,
   }) async {
+    // El reparto de escenas se sortea aquí (no lo decide la IA).
+    final m = mix ?? StoryMix.roll(acts: acts);
     final refs = await rag.searchDocs('$theme $tone $ideas $title', k: 6);
     final reference = refs.map((h) => '  · (${h.chunk.source.replaceFirst('doc · ', '')}) ${h.chunk.text.replaceAll('\n', ' ')}').join('\n');
     onStep?.call(refs.isEmpty ? 'Inventando la historia, el villano y los actos…' : 'Inventando la historia con tu documentación…');
-    final bible = await llm.json(
+    final bible = Map<String, dynamic>.of(await llm.json(
       [
         const LlmMessage.system(
           'Eres un diseñador de campañas de rol premiado. Creas historias originales, con capas, '
@@ -50,13 +54,15 @@ class CampaignBuilder {
           players: players,
           title: title,
           reference: reference,
+          mix: m,
         )),
       ],
       schema: Prompts.campaignSchema,
-      maxTokens: 4096,
+      maxTokens: 7000,
       temperature: 0.9,
-    );
+    ));
     if (bible.isEmpty) throw StateError('La IA no devolvió una campaña válida. Prueba otra vez o usa un modelo mayor.');
+    bible['mezcla'] = m.toJson();
 
     onStep?.call('Guardando la campaña…');
     return import(bible, theme: theme, tone: tone, players: players, fallbackTitle: title, onStep: onStep);
@@ -95,7 +101,10 @@ class CampaignBuilder {
         voice: voiceAssigner(id, name, hint),
         goal: _s(n['goal']),
       ));
-      graph.addEntity(id, name, type: 'pnj', description: '${_s(n['role'])}. ${_s(n['personality'])} Secreto: ${_s(n['secret'])}');
+      final story = _s(n['backstory']);
+      graph.addEntity(id, name,
+          type: 'pnj',
+          description: '${_s(n['role'])}. ${_s(n['personality'])}${story.isEmpty ? '' : ' Trasfondo: $story'} Secreto: ${_s(n['secret'])}');
     }
 
     onStep?.call('Construyendo el grafo de conocimiento…');
@@ -141,7 +150,14 @@ class CampaignBuilder {
       lore.writeln('\nLugar ${_s(l['name'])}: ${_s(l['description'])}');
     }
     for (final n in _list(bible['npcs'])) {
-      lore.writeln('\nPNJ ${_s(n['name'])}: ${_s(n['role'])}. ${_s(n['personality'])}');
+      final story = _s(n['backstory']);
+      lore.writeln('\nPNJ ${_s(n['name'])}: ${_s(n['role'])}. ${_s(n['personality'])}${story.isEmpty ? '' : ' Trasfondo: $story'}');
+    }
+    final acts = CampaignBuilder.listOf(bible['acts']);
+    for (var i = 0; i < acts.length; i++) {
+      for (final sc in _list(acts[i]['scenes'])) {
+        lore.writeln('\nEscena prevista (acto ${i + 1}, ${_s(sc['type'])}) ${_s(sc['title'])}: ${_s(sc['description'])}');
+      }
     }
     for (final f in _list(bible['factions'])) {
       lore.writeln('\nFacción ${_s(f['name'])}: ${_s(f['goal'])}');

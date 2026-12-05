@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../ai/story_mix.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'campaign_package_ui.dart';
@@ -150,12 +151,19 @@ class _BibleTab extends StatelessWidget {
                       backgroundColor: i == c.currentAct ? Theme.of(context).colorScheme.primary : null,
                       child: Text('${i + 1}'),
                     ),
-                    title: Text('${c.acts[i]['title']}'),
-                    subtitle: Text('${c.acts[i]['summary']}\nObjetivo: ${c.acts[i]['goal']}\nGiro: ${c.acts[i]['twist']}'),
+                    title: Text('${c.acts[i]['title']}'
+                        '${(c.acts[i]['phase'] ?? '').toString().isEmpty ? '' : ' · ${c.acts[i]['phase']}'}'),
+                    subtitle: Text('${c.acts[i]['summary']}\nObjetivo: ${c.acts[i]['goal']}\nGiro: ${c.acts[i]['twist']}'
+                        '${[
+                      for (final s in ((c.acts[i]['scenes'] as List?) ?? const []).whereType<Map>())
+                        '\n• ${StoryMix.typeOf('${s['type']}').name}: ${s['title']}',
+                    ].join()}'),
                   ),
                 ),
             ]),
           ),
+        if (StoryMix.fromJson(b['mezcla']) case final mix?)
+          section('Ritmo de la historia', Text('${mix.weightsText()}\nSorpresas: ${mix.ingredients.join('; ')}')),
         if (villain is Map)
           section('Antagonista', Text('${villain['name']}: ${villain['motivation']}\nPlan: ${villain['plan']}')),
         if (strings(b['secrets']).isNotEmpty)

@@ -294,9 +294,13 @@ class LlamaService extends ChangeNotifier implements TextGenerator {
   }) async {
     final engine = _chat;
     if (engine == null || !isReady) throw StateError('No hay modelo cargado');
+    // Que la respuesta quepa en el contexto junto al prompt (≈3 caracteres por token).
+    final promptTokens = messages.fold<int>(0, (a, m) => a + m.text.length) ~/ 3 + 256;
+    final room = settings.contextSize - promptTokens;
+    final limit = room < 1024 ? 1024 : (maxTokens < room ? maxTokens : room);
     final release = await _acquire();
     try {
-      return await _json(engine, messages, schema, maxTokens, temperature);
+      return await _json(engine, messages, schema, limit, temperature);
     } finally {
       release();
     }

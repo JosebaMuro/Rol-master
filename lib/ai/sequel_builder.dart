@@ -10,6 +10,7 @@ import 'llm.dart';
 import 'memory/graph.dart';
 import 'memory/rag.dart';
 import 'prompts.dart';
+import 'story_mix.dart';
 
 /// Personaje, lugar o facción de la primera parte que puede volver a salir.
 class SequelElement {
@@ -110,8 +111,9 @@ class SequelBuilder {
     onStep?.call('Repasando la primera parte…');
     final previous = await _previousPart(source, kept, gone);
 
+    final mix = StoryMix.roll(acts: acts);
     onStep?.call('Inventando la segunda parte con lo que pasó en la primera…');
-    final bible = await llm.json(
+    final bible = Map<String, dynamic>.of(await llm.json(
       [
         const LlmMessage.system(
           'Eres un diseñador de campañas de rol premiado. Escribes continuaciones que respetan lo que ya pasó, '
@@ -126,14 +128,16 @@ class SequelBuilder {
           players: players,
           title: title,
           keep: [for (final e in kept) '${e.name} (${e.kind})'],
+          mix: mix,
         )),
       ],
       schema: Prompts.campaignSchema,
-      maxTokens: 4096,
+      maxTokens: 7000,
       temperature: 0.85,
-    );
+    ));
     if (bible.isEmpty) throw StateError('La IA no devolvió una campaña válida. Prueba otra vez o usa un modelo mayor.');
     bible['parte_anterior'] = {'id': sid, 'title': source.title};
+    bible['mezcla'] = mix.toJson();
 
     onStep?.call('Guardando la segunda parte…');
     final c = await builder.import(
