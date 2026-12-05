@@ -268,6 +268,10 @@ class CampaignPdfExporter extends ChangeNotifier {
       actPhases: actPhases,
       actScenes: actScenes,
       rhythm: rhythm,
+      book: [
+        for (final ch in _maps(b['libro']))
+          if (_s(ch['texto']).isNotEmpty) (_s(ch['titulo']), _s(ch['texto'])),
+      ],
       villain: villain,
       players: players,
       npcs: npcs,

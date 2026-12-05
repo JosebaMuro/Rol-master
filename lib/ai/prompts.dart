@@ -88,6 +88,12 @@ FORMATO OBLIGATORIO
         }
       }
     }
+    final book = bookChapter(bible, c.currentAct);
+    if (book.isNotEmpty) {
+      b.writeln('Libro de la campaña, capítulo del acto actual (cómo debería transcurrir; guía para llevar la historia '
+          'por su camino sin forzar a los jugadores):');
+      b.writeln(book.length > 3500 ? '${book.substring(0, 3500)}…' : book);
+    }
     final mix = StoryMix.fromJson(bible['mezcla']);
     if (mix != null) {
       b.writeln('Ritmo de esta campaña: ${mix.weightsText()}. Alterna los tipos de escena según este reparto; '
@@ -193,6 +199,14 @@ FORMATO OBLIGATORIO
       b.writeln(ragSnippets);
     }
     return b.toString();
+  }
+
+  /// Texto del capítulo del libro de la campaña que corresponde a un acto.
+  static String bookChapter(Map<String, dynamic> bible, int act) {
+    for (final ch in (bible['libro'] as List? ?? const []).whereType<Map>()) {
+      if ((ch['acto'] as num?)?.toInt() == act + 1) return '${ch['texto'] ?? ''}'.trim();
+    }
+    return '';
   }
 
   static String _backstory(Map<String, dynamic> bible, String name) {
@@ -367,6 +381,73 @@ Requisitos:
 - El título debe dejar claro que es una continuación.
 $_npcAndSceneRules
 ${mix == null ? '' : '\n${mix.promptBlock()}'}''';
+  }
+
+  /// Un capítulo del «libro de la campaña»: la historia contada como novela,
+  /// escena a escena, para que el director sepa por dónde debe ir.
+  static String bookChapterRequest({
+    required Map<String, dynamic> bible,
+    required int act,
+    required List<CampaignPlayer> players,
+    String previousChapter = '',
+  }) {
+    final acts = (bible['acts'] as List? ?? const []).whereType<Map>().toList();
+    final a = acts[act];
+    final villain = bible['villain'];
+    final b = StringBuffer();
+    b.writeln('Escribe el CAPÍTULO ${act + 1} de ${acts.length} del LIBRO DE LA CAMPAÑA "${bible['title'] ?? ''}", en español.');
+    b.writeln();
+    b.writeln('Es un libro de lectura para el director de juego: cuenta la historia como una novela, tal y como debería '
+        'transcurrir si los personajes de los jugadores siguen el camino previsto. Le sirve de guía durante la partida.');
+    b.writeln();
+    b.writeln('=== LA CAMPAÑA ===');
+    b.writeln('Ambientación: ${bible['setting'] ?? ''}');
+    b.writeln('Premisa: ${bible['premise'] ?? ''}');
+    if (villain is Map) b.writeln('Antagonista: ${villain['name']}. ${villain['motivation']} Plan: ${villain['plan']}');
+    b.writeln('Protagonistas (personajes de los jugadores): ${players.map((p) => p.characterName.isEmpty ? p.playerName : p.characterName).join(', ')}');
+    final npcs = (bible['npcs'] as List? ?? const []).whereType<Map>();
+    if (npcs.isNotEmpty) {
+      b.writeln('PNJ:');
+      for (final n in npcs) {
+        b.writeln('- ${n['name']} (${n['role']}): ${n['personality']}. Trasfondo: ${n['backstory'] ?? ''} Secreto: ${n['secret']}');
+      }
+    }
+    final locs = (bible['locations'] as List? ?? const []).whereType<Map>();
+    if (locs.isNotEmpty) b.writeln('Lugares: ${locs.map((l) => '${l['name']} (${l['description']})').join('; ')}');
+    final secrets = bible['secrets'];
+    if (secrets is List && secrets.isNotEmpty) b.writeln('Secretos: ${secrets.join(' | ')}');
+    if (act == 0 && '${bible['opening'] ?? ''}'.isNotEmpty) b.writeln('Escena de apertura: ${bible['opening']}');
+    if (act == acts.length - 1) {
+      final endings = bible['endings'];
+      if (endings is List && endings.isNotEmpty) b.writeln('Finales posibles: ${endings.join(' | ')}');
+    }
+    if (previousChapter.isNotEmpty) {
+      b.writeln();
+      b.writeln('=== CÓMO TERMINÓ EL CAPÍTULO ANTERIOR (continúa desde aquí) ===');
+      b.writeln(previousChapter);
+    }
+    b.writeln();
+    b.writeln('=== ESTE CAPÍTULO: ACTO ${act + 1}${'${a['phase'] ?? ''}'.isEmpty ? '' : ' (${a['phase']})'} · ${a['title']} ===');
+    b.writeln('Resumen: ${a['summary']}');
+    b.writeln('Objetivo: ${a['goal']}');
+    b.writeln('Giro: ${a['twist']}');
+    final scenes = (a['scenes'] as List? ?? const []).whereType<Map>().toList();
+    if (scenes.isNotEmpty) {
+      b.writeln('Escenas, en este orden:');
+      for (var i = 0; i < scenes.length; i++) {
+        final sc = scenes[i];
+        b.writeln('  ${i + 1}. [${StoryMix.typeOf('${sc['type']}').name}] ${sc['title']}: ${sc['description']}');
+      }
+    }
+    b.writeln();
+    b.writeln('''CÓMO ESCRIBIRLO
+- Entre ${scenes.isEmpty ? 900 : 250 * scenes.length + 300} y ${scenes.isEmpty ? 1400 : 350 * scenes.length + 500} palabras de prosa narrativa en pasado, viva y con detalles sensoriales, como una novela.
+- Un apartado por escena, que empiece con una línea «### Escena N: título». Cuenta qué ocurre, cómo llegan los protagonistas, qué dicen los PNJ (diálogos en prosa, con su manera de hablar y su trasfondo), qué descubren y cómo termina la escena enlazando con la siguiente.
+- Respeta el tipo de cada escena: el humor debe hacer gracia, los sobresaltos sorprender, la acción tener ritmo y los combates enemigos, terreno y tensión. No decidas los resultados de las tiradas: cuenta lo previsto («si vencen…»).
+- Al final de cada escena, una línea que empiece por «Guía del máster:» con la pista o el objetivo clave y cómo reconducir a los jugadores si se desvían.
+- Termina el capítulo con el giro del acto${act == acts.length - 1 ? ' y el desenlace, explicando brevemente cómo cambian los finales posibles según lo que hagan' : ' y un gancho hacia el siguiente capítulo'}.
+- Escribe solo el capítulo: sin título general, sin listas y sin comentarios fuera de la historia.''');
+    return b.toString();
   }
 
   static String summarizeRequest(String transcript) => '''

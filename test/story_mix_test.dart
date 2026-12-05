@@ -85,5 +85,15 @@ void main() {
     expect(ctx, contains('[Humor] La cabra del alcalde'));
     expect(ctx, contains('Ritmo de esta campaña: ${m.weightsText()}'));
     expect(ctx, contains('Trasfondo: Huyó del convento'));
+    expect(ctx, isNot(contains('Libro de la campaña')));
+    c.bible['libro'] = [
+      {'acto': 1, 'titulo': 'Llegada', 'texto': 'Los héroes llegaron al pueblo bajo la lluvia.'},
+    ];
+    final withBook = Prompts.campaignContext(c: c, players: const [], npcs: [npc]);
+    expect(withBook, contains('Los héroes llegaron al pueblo bajo la lluvia.'));
+    final req = Prompts.bookChapterRequest(bible: c.bible, act: 0, players: const []);
+    expect(req, contains('### Escena N'));
+    expect(req, contains('La cabra del alcalde'));
+    expect(req, contains('Guía del máster'));
   });
 }

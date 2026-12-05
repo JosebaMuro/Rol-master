@@ -10,6 +10,7 @@ import '../ai/story_mix.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'campaign_detail_screen.dart';
+import 'campaign_book_ui.dart';
 import 'campaign_pdf_ui.dart';
 
 class _PlayerRow {
@@ -263,6 +264,8 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             mix: _mix,
             onStep: (s) => mounted ? setState(() => _step = s) : null,
           );
+      if (!mounted) return;
+      await writeBookForNewCampaign(context.read<AppServices>(), c, onStep: (s) => mounted ? setState(() => _step = s) : null);
       if (!mounted) return;
       final pdf = await createPdfForNewCampaign(context.read<AppServices>(), c, onStep: (s) => mounted ? setState(() => _step = s) : null);
       if (!mounted) return;

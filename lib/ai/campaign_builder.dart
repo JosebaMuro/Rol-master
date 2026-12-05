@@ -170,6 +170,55 @@ class CampaignBuilder {
     return c;
   }
 
+  /// Escribe el «libro de la campaña»: un capítulo de novela por acto que
+  /// cuenta la historia escena a escena y sirve de guía al director. Se guarda
+  /// en bible['libro'] y se indexa para el RAG.
+  Future<void> writeBook(Campaign c, {void Function(String step)? onStep}) async {
+    final id = c.id!;
+    final acts = _list(c.bible['acts']);
+    if (acts.isEmpty) return;
+    final players = db.campaignPlayers(id);
+    final chapters = <Map<String, dynamic>>[];
+    var previous = '';
+    for (var i = 0; i < acts.length; i++) {
+      onStep?.call('Escribiendo el libro de la campaña: capítulo ${i + 1} de ${acts.length}…');
+      final buf = StringBuffer();
+      await for (final ch in llm.chat(
+        [
+          const LlmMessage.system(
+            'Eres un novelista de fantasía y aventuras y un director de rol veterano. Escribes libros de campaña '
+            'que se leen como una novela y guían al máster sin quitar libertad a los jugadores.',
+          ),
+          LlmMessage.user(Prompts.bookChapterRequest(bible: c.bible, act: i, players: players, previousChapter: previous)),
+        ],
+        temperature: 0.85,
+        maxTokens: 3500,
+      )) {
+        buf.write(ch.text);
+      }
+      final text = cleanChapter(buf.toString());
+      if (text.isEmpty) continue;
+      chapters.add({'acto': i + 1, 'titulo': _s(acts[i]['title']), 'texto': text});
+      previous = text.length > 1500 ? text.substring(text.length - 1500) : text;
+    }
+    if (chapters.isEmpty) throw StateError('La IA no escribió el libro. Prueba otra vez.');
+    final fresh = db.campaign(id) ?? c;
+    fresh.bible = {...fresh.bible, 'libro': chapters};
+    c.bible = {...c.bible, 'libro': chapters};
+    db.updateCampaign(fresh);
+    onStep?.call('Guardando el libro en la memoria (RAG)…');
+    for (final ch in chapters) {
+      await rag.addText(id, 'libro · capítulo ${ch['acto']}', '${ch['titulo']}\n${ch['texto']}');
+    }
+  }
+
+  /// Quita razonamiento suelto y encabezados de título que algunos modelos añaden.
+  static String cleanChapter(String raw) {
+    var t = raw.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
+    t = t.replaceFirst(RegExp(r'^#{1,2}\s+[^\n]*\n'), '').trim();
+    return t;
+  }
+
   static String _s(Object? v) => (v ?? '').toString().trim();
   static List<Map> _list(Object? v) => v is List ? v.whereType<Map>().toList() : const [];
   static List<Map> listOf(Object? v) => _list(v);

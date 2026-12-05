@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../ai/story_mix.dart';
 import '../app_services.dart';
 import '../core/models.dart';
+import 'campaign_book_ui.dart';
 import 'campaign_package_ui.dart';
 import 'campaign_pdf_ui.dart';
 import 'gallery_screen.dart';
@@ -64,6 +65,8 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                       MaterialPageRoute(builder: (_) => CampaignDetailScreen(campaignId: next.id!)),
                     );
                   }
+                } else if (v == 'book') {
+                  if (await writeCampaignBook(context, s, c) && mounted) setState(() {});
                 } else if (v == 'pdf') {
                   await exportCampaignPdf(context, s, c);
                 } else if (v == 'story') {
@@ -75,12 +78,16 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                   }
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'sequel', child: Text('Crear segunda parte')),
-                PopupMenuItem(value: 'pdf', child: Text('PDF ilustrado (historia, imágenes y personajes)')),
-                PopupMenuItem(value: 'story', child: Text('Exportar campaña completa (.rolpack)')),
-                PopupMenuItem(value: 'export', child: Text('Exportar registro (Markdown)')),
-                PopupMenuItem(value: 'delete', child: Text('Borrar campaña')),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'book',
+                  child: Text(c.bible['libro'] is List ? 'Reescribir el libro de la campaña' : 'Escribir el libro de la campaña'),
+                ),
+                const PopupMenuItem(value: 'sequel', child: Text('Crear segunda parte')),
+                const PopupMenuItem(value: 'pdf', child: Text('PDF ilustrado (historia, imágenes y personajes)')),
+                const PopupMenuItem(value: 'story', child: Text('Exportar campaña completa (.rolpack)')),
+                const PopupMenuItem(value: 'export', child: Text('Exportar registro (Markdown)')),
+                const PopupMenuItem(value: 'delete', child: Text('Borrar campaña')),
               ],
             ),
           ],
@@ -139,6 +146,28 @@ class _BibleTab extends StatelessWidget {
         if ((b['hook'] ?? '').toString().isNotEmpty) section('Gancho', Text('${b['hook']}')),
         if (c.setting.isNotEmpty) section('Ambientación', Text(c.setting)),
         if (c.location.isNotEmpty) section('Ubicación actual', Text(c.location)),
+        if (b['libro'] is List)
+          section(
+            'Libro de la campaña',
+            Column(children: [
+              for (final ch in (b['libro'] as List).whereType<Map>())
+                Card(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  child: ListTile(
+                    leading: const Icon(Icons.menu_book),
+                    title: Text('Capítulo ${ch['acto']}: ${ch['titulo']}'),
+                    subtitle: Text('${ch['texto']}'.split('\n').firstWhere((l) => l.trim().isNotEmpty && !l.startsWith('#'), orElse: () => ''),
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BookChapterScreen(title: 'Capítulo ${ch['acto']}: ${ch['titulo']}', text: '${ch['texto']}'),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
         if (c.acts.isNotEmpty)
           section(
             'Actos',
