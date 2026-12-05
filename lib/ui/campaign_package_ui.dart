@@ -9,6 +9,7 @@ import '../app_services.dart';
 import '../core/models.dart';
 import '../core/story_package.dart';
 import '../logs/log_service.dart';
+import 'sequel_screen.dart';
 
 /// Diálogos para exportar e importar campañas completas (`.rolpack`) en
 /// Windows y Android.
@@ -125,7 +126,15 @@ Future<Campaign?> importCampaignPackage(BuildContext context, AppServices s) asy
     }
 
     if (context.mounted) {
-      await showDialog<void>(context: context, builder: (_) => _ReportDialog(report: report, summary: summary));
+      final sequel = await showDialog<bool>(context: context, builder: (_) => _ReportDialog(report: report, summary: summary));
+      // Segunda parte: campaña nueva con la importada como memoria y grafo.
+      if (sequel == true && context.mounted) {
+        final next = await Navigator.push<Campaign>(
+          context,
+          MaterialPageRoute(builder: (_) => SequelScreen(campaignId: c.id!)),
+        );
+        if (next != null) return next;
+      }
     }
     return c;
   } on FormatException catch (e) {
@@ -348,7 +357,14 @@ class _ReportDialog extends StatelessWidget {
           children: [for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(l))],
         ),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Vale'))],
+      actions: [
+        TextButton.icon(
+          icon: const Icon(Icons.auto_stories),
+          label: const Text('Crear segunda parte'),
+          onPressed: () => Navigator.pop(context, true),
+        ),
+        FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vale')),
+      ],
     );
   }
 }
