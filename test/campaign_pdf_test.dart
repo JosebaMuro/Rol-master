@@ -49,7 +49,10 @@ void main() {
   });
 
   test('al crear una campaña sale un PDF con la historia, las imágenes, los mapas y los personajes', () async {
-    final llm = FakeLlm(embeddings: true);
+    final llm = FakeLlm(embeddings: true, replies: [
+      '### Escena 1: La taberna\nKael entró en la Taberna del Cuervo empapado por la tormenta.\n'
+          'Guía del máster: que encuentren la carta escondida.',
+    ]);
     final builder = CampaignBuilder(db: db, llm: llm, rag: RagMemory(db, llm), graph: KnowledgeGraph(db), voiceAssigner: fakeVoice);
     final ana = db.upsertPlayer('Ana');
     final c = await builder.import(
@@ -75,6 +78,12 @@ void main() {
     await images.setFromBytes(c.id!, ImageRecord.fullBody, 'Bran el tabernero', asset('assets/base/imagenes/cuerpo/posadero_m.jpg'));
     await images.setFromBytes(c.id!, ImageRecord.portrait, 'Bran el tabernero', asset('assets/base/imagenes/retratos/posadero_m.jpg'));
     await images.setFromBytes(c.id!, ImageRecord.fullBody, 'Lady Morwen', asset('assets/base/imagenes/cuerpo/brujo_f.jpg'));
+
+    await builder.writeBook(c);
+    final libro = db.campaign(c.id!)!.bible['libro'] as List;
+    expect(libro, hasLength(c.acts.length));
+    expect(libro.first['texto'], startsWith('### Escena 1'));
+    expect(db.chunkCount(c.id!), greaterThan(0));
 
     await exporter.prepareNewCampaign(c);
     expect(images.scenes(c.id!).map((r) => r.subject), containsAll(['Taberna del Cuervo', 'Cripta de los Reyes']));
@@ -106,6 +115,9 @@ void main() {
       'Taberna del Cuervo',
       'Mapa · Cripta de los Reyes',
       'Sólo para el máster',
+      'El libro de la campaña',
+      'empapado por la tormenta',
+      'que encuentren la carta escondida',
     ]) {
       expect(text, contains(s), reason: s);
     }

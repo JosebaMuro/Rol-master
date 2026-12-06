@@ -2,6 +2,7 @@ import 'dart:convert';
 import '../core/scenes.dart';
 
 import '../core/models.dart';
+import 'story_mix.dart';
 
 /// Construcción de los prompts del director de juego.
 class Prompts {
@@ -15,6 +16,7 @@ PRINCIPIOS
 - Siembra pistas de los secretos poco a poco. Cada escena debe tener una tensión, una elección o una consecuencia.
 - Los PNJ tienen motivaciones propias, mienten si les conviene y recuerdan cómo se les trató.
 - Termina cada respuesta con una situación abierta que invite a actuar ("¿Qué hacéis?"), sin ofrecer listas de opciones salvo que te las pidan.
+- Varía el ritmo: alterna humor, sobresaltos, acción, combate, intriga, drama y exploración según el RITMO DE ESTA CAMPAÑA. Aprovecha el trasfondo de cada PNJ para darle vida.
 - Respuestas de 120 a 300 palabras salvo que la escena pida más.
 - Cuando haya incertidumbre, pide una tirada y explica la dificultad. La APP tira los dados: NUNCA inventes el resultado; espera a que te lo den y entonces narra la consecuencia según el grado (pifia, fallo, éxito por los pelos, éxito, crítico).
 - La APP lleva las fichas (PV, objetos, oro, estados). El ESTADO DE LOS PERSONAJES es la verdad: no des por hecho que alguien tiene algo que no lleva. Cuando algo cambie, indícalo con una etiqueta y la app lo aplicará.
@@ -74,8 +76,28 @@ FORMATO OBLIGATORIO
       for (var i = 0; i < acts.length; i++) {
         final a = acts[i];
         final mark = i == c.currentAct ? '  ← ACTO ACTUAL' : (i < c.currentAct ? ' (superado)' : '');
-        b.writeln('  ${i + 1}. ${a['title']}: ${a['summary']} Objetivo: ${a['goal']}. Giro: ${a['twist']}$mark');
+        final phase = (a['phase'] ?? '').toString().trim();
+        b.writeln('  ${i + 1}.${phase.isEmpty ? '' : ' [$phase]'} ${a['title']}: ${a['summary']} Objetivo: ${a['goal']}. Giro: ${a['twist']}$mark');
       }
+      final cur = c.currentAct.clamp(0, acts.length - 1);
+      final scenes = acts[cur]['scenes'];
+      if (scenes is List && scenes.isNotEmpty) {
+        b.writeln('Escenas previstas del acto actual (guía flexible: adáptalas a lo que hagan los jugadores):');
+        for (final s in scenes.whereType<Map>()) {
+          b.writeln('  - [${StoryMix.typeOf('${s['type']}').name}] ${s['title']}: ${s['description']}');
+        }
+      }
+    }
+    final book = bookChapter(bible, c.currentAct);
+    if (book.isNotEmpty) {
+      b.writeln('Libro de la campaña, capítulo del acto actual (cómo debería transcurrir; guía para llevar la historia '
+          'por su camino sin forzar a los jugadores):');
+      b.writeln(book.length > 3500 ? '${book.substring(0, 3500)}…' : book);
+    }
+    final mix = StoryMix.fromJson(bible['mezcla']);
+    if (mix != null) {
+      b.writeln('Ritmo de esta campaña: ${mix.weightsText()}. Alterna los tipos de escena según este reparto; '
+          'no encadenes demasiadas del mismo tipo.');
     }
     final secrets = bible['secrets'];
     if (secrets is List && secrets.isNotEmpty) b.writeln('Secretos: ${secrets.join(' | ')}');
@@ -108,6 +130,8 @@ FORMATO OBLIGATORIO
       for (final n in presentNpcs) {
         b.writeln('- ${n.name}: ${n.attitudeName} con el grupo (${n.attitude >= 0 ? '+' : ''}${n.attitude})'
             '${n.goal.isEmpty ? '' : '. Quiere: ${n.goal}'}');
+        final story = _backstory(bible, n.name);
+        if (story.isNotEmpty) b.writeln('  Trasfondo: $story');
         if (n.knows.isNotEmpty) b.writeln('  Sabe: ${n.knows.reversed.take(5).toList().reversed.join(' / ')}');
       }
     }
@@ -177,6 +201,29 @@ FORMATO OBLIGATORIO
     return b.toString();
   }
 
+  /// Texto del capítulo del libro de la campaña que corresponde a un acto.
+  static String bookChapter(Map<String, dynamic> bible, int act) {
+    for (final ch in (bible['libro'] as List? ?? const []).whereType<Map>()) {
+      if ((ch['acto'] as num?)?.toInt() == act + 1) return '${ch['texto'] ?? ''}'.trim();
+    }
+    return '';
+  }
+
+  static String _backstory(Map<String, dynamic> bible, String name) {
+    final key = name.trim().toLowerCase();
+    for (final n in (bible['npcs'] as List? ?? const []).whereType<Map>()) {
+      if ('${n['name']}'.trim().toLowerCase() == key) return '${n['backstory'] ?? ''}'.trim();
+    }
+    return '';
+  }
+
+  static const sceneTypeIds = ['humor', 'sobresalto', 'accion', 'combate', 'intriga', 'drama', 'exploracion'];
+
+  /// Lo que se pide de cada PNJ y de cada escena (común a campaña y secuela).
+  static const _npcAndSceneRules = '''
+- Cada PNJ lleva un TRASFONDO propio ("backstory", 60-120 palabras): de dónde viene, qué le pasó, a quién quiere o teme, una costumbre o manía y por qué está donde está cuando el grupo lo conoce. Debe situarlo en el ambiente de la campaña y dar al director material para interpretarlo.
+- Cada escena ("scenes") lleva un título y una descripción de 40-90 palabras: qué ocurre, quién aparece, qué está en juego y cómo engancha con lo siguiente. Las de humor deben hacer gracia de verdad; los sobresaltos, sorprender; los combates, tener enemigos, terreno y algo en juego.''';
+
   static const campaignSchema = {
     'type': 'object',
     'properties': {
@@ -202,8 +249,21 @@ FORMATO OBLIGATORIO
             'summary': {'type': 'string'},
             'goal': {'type': 'string'},
             'twist': {'type': 'string'},
+            'phase': {'type': 'string'},
+            'scenes': {
+              'type': 'array',
+              'items': {
+                'type': 'object',
+                'properties': {
+                  'type': {'type': 'string', 'enum': sceneTypeIds},
+                  'title': {'type': 'string'},
+                  'description': {'type': 'string'},
+                },
+                'required': ['type', 'title', 'description'],
+              },
+            },
           },
-          'required': ['title', 'summary', 'goal', 'twist'],
+          'required': ['title', 'summary', 'goal', 'twist', 'phase', 'scenes'],
         },
       },
       'npcs': {
@@ -219,8 +279,9 @@ FORMATO OBLIGATORIO
             'age': {'type': 'string', 'enum': ['niño', 'joven', 'adulto', 'anciano']},
             'voice': {'type': 'string'},
             'goal': {'type': 'string'},
+            'backstory': {'type': 'string'},
           },
-          'required': ['name', 'role', 'personality', 'secret', 'gender', 'age', 'voice', 'goal'],
+          'required': ['name', 'role', 'personality', 'secret', 'gender', 'age', 'voice', 'goal', 'backstory'],
         },
       },
       'locations': {
@@ -264,6 +325,7 @@ FORMATO OBLIGATORIO
     required List<CampaignPlayer> players,
     String title = '',
     String reference = '',
+    StoryMix? mix,
   }) {
     final ps = players
         .map((p) => '${p.playerName} (${p.characterName.isEmpty ? 'personaje por definir' : p.characterName}'
@@ -278,7 +340,8 @@ ${title.isEmpty ? '' : '- Título deseado: $title\n'}- Jugadores y personajes: $
 - Ideas del grupo: ${ideas.isEmpty ? '(libre)' : ideas}
 ${reference.isEmpty ? '' : '- Documentación de referencia del grupo (respeta su ambientación y reglas):\n$reference\n'}
 Requisitos: un antagonista con motivación comprensible, $acts actos con objetivo y giro argumental cada uno, entre 5 y 8 PNJ memorables (cada uno con secreto, un objetivo propio que persigue y una descripción breve de su voz), 4-6 lugares, 2-3 facciones con intereses en conflicto, secretos, pistas que conduzcan a ellos, varios finales posibles según lo que hagan los jugadores, y una escena de apertura ("opening") de 150-250 palabras que enganche a los personajes de los jugadores. Teje los trasfondos de los personajes en la trama.
-''';
+$_npcAndSceneRules
+${mix == null ? '' : '\n${mix.promptBlock()}'}''';
   }
 
   /// Segunda parte de una campaña ya jugada (o importada).
@@ -291,6 +354,7 @@ Requisitos: un antagonista con motivación comprensible, $acts actos con objetiv
     required List<CampaignPlayer> players,
     required List<String> keep,
     String title = '',
+    StoryMix? mix,
   }) {
     final ps = players
         .map((p) => '${p.playerName} (${p.characterName.isEmpty ? 'personaje por definir' : p.characterName}'
@@ -315,7 +379,75 @@ Requisitos:
 - Reutiliza los personajes y escenarios comunes que encajen, con su NOMBRE EXACTO, actualizando su papel, su objetivo y su relación con el grupo según lo ocurrido. Inclúyelos en "npcs" y "locations" junto a los nuevos.
 - Un conflicto nuevo que nazca de las consecuencias de la primera parte (un antagonista nuevo, o el antiguo transformado), $acts actos con objetivo y giro cada uno, entre 5 y 9 PNJ (comunes y nuevos, cada uno con secreto, objetivo propio y una descripción breve de su voz), 4-7 lugares, 2-3 facciones, secretos, pistas, varios finales y una escena de apertura ("opening") de 150-250 palabras que recuerde brevemente lo ocurrido y enganche a los personajes en la nueva historia.
 - El título debe dejar claro que es una continuación.
-''';
+$_npcAndSceneRules
+${mix == null ? '' : '\n${mix.promptBlock()}'}''';
+  }
+
+  /// Un capítulo del «libro de la campaña»: la historia contada como novela,
+  /// escena a escena, para que el director sepa por dónde debe ir.
+  static String bookChapterRequest({
+    required Map<String, dynamic> bible,
+    required int act,
+    required List<CampaignPlayer> players,
+    String previousChapter = '',
+  }) {
+    final acts = (bible['acts'] as List? ?? const []).whereType<Map>().toList();
+    final a = acts[act];
+    final villain = bible['villain'];
+    final b = StringBuffer();
+    b.writeln('Escribe el CAPÍTULO ${act + 1} de ${acts.length} del LIBRO DE LA CAMPAÑA "${bible['title'] ?? ''}", en español.');
+    b.writeln();
+    b.writeln('Es un libro de lectura para el director de juego: cuenta la historia como una novela, tal y como debería '
+        'transcurrir si los personajes de los jugadores siguen el camino previsto. Le sirve de guía durante la partida.');
+    b.writeln();
+    b.writeln('=== LA CAMPAÑA ===');
+    b.writeln('Ambientación: ${bible['setting'] ?? ''}');
+    b.writeln('Premisa: ${bible['premise'] ?? ''}');
+    if (villain is Map) b.writeln('Antagonista: ${villain['name']}. ${villain['motivation']} Plan: ${villain['plan']}');
+    b.writeln('Protagonistas (personajes de los jugadores): ${players.map((p) => p.characterName.isEmpty ? p.playerName : p.characterName).join(', ')}');
+    final npcs = (bible['npcs'] as List? ?? const []).whereType<Map>();
+    if (npcs.isNotEmpty) {
+      b.writeln('PNJ:');
+      for (final n in npcs) {
+        b.writeln('- ${n['name']} (${n['role']}): ${n['personality']}. Trasfondo: ${n['backstory'] ?? ''} Secreto: ${n['secret']}');
+      }
+    }
+    final locs = (bible['locations'] as List? ?? const []).whereType<Map>();
+    if (locs.isNotEmpty) b.writeln('Lugares: ${locs.map((l) => '${l['name']} (${l['description']})').join('; ')}');
+    final secrets = bible['secrets'];
+    if (secrets is List && secrets.isNotEmpty) b.writeln('Secretos: ${secrets.join(' | ')}');
+    if (act == 0 && '${bible['opening'] ?? ''}'.isNotEmpty) b.writeln('Escena de apertura: ${bible['opening']}');
+    if (act == acts.length - 1) {
+      final endings = bible['endings'];
+      if (endings is List && endings.isNotEmpty) b.writeln('Finales posibles: ${endings.join(' | ')}');
+    }
+    if (previousChapter.isNotEmpty) {
+      b.writeln();
+      b.writeln('=== CÓMO TERMINÓ EL CAPÍTULO ANTERIOR (continúa desde aquí) ===');
+      b.writeln(previousChapter);
+    }
+    b.writeln();
+    b.writeln('=== ESTE CAPÍTULO: ACTO ${act + 1}${'${a['phase'] ?? ''}'.isEmpty ? '' : ' (${a['phase']})'} · ${a['title']} ===');
+    b.writeln('Resumen: ${a['summary']}');
+    b.writeln('Objetivo: ${a['goal']}');
+    b.writeln('Giro: ${a['twist']}');
+    final scenes = (a['scenes'] as List? ?? const []).whereType<Map>().toList();
+    if (scenes.isNotEmpty) {
+      b.writeln('Escenas, en este orden:');
+      for (var i = 0; i < scenes.length; i++) {
+        final sc = scenes[i];
+        b.writeln('  ${i + 1}. [${StoryMix.typeOf('${sc['type']}').name}] ${sc['title']}: ${sc['description']}');
+      }
+    }
+    b.writeln();
+    b.writeln('''CÓMO ESCRIBIRLO
+- Entre ${scenes.isEmpty ? 900 : 250 * scenes.length + 300} y ${scenes.isEmpty ? 1400 : 350 * scenes.length + 500} palabras de prosa narrativa en pasado, viva y con detalles sensoriales, como una novela.
+- Un apartado por escena, que empiece con una línea «### Escena N: título». Cuenta qué ocurre, cómo llegan los protagonistas, qué dicen los PNJ (diálogos en prosa, con su manera de hablar y su trasfondo), qué descubren y cómo termina la escena enlazando con la siguiente.
+- Respeta el tipo de cada escena: el humor debe hacer gracia, los sobresaltos sorprender, la acción tener ritmo y los combates enemigos, terreno y tensión. No decidas los resultados de las tiradas: cuenta lo previsto («si vencen…»).
+- Al final de cada escena, una línea que empiece por «Guía del máster:» con la pista o el objetivo clave y cómo reconducir a los jugadores si se desvían.
+- Termina el capítulo con el giro del acto${act == acts.length - 1 ? ' y el desenlace, explicando brevemente cómo cambian los finales posibles según lo que hagan' : ' y un gancho hacia el siguiente capítulo'}.
+- Escribe solo el capítulo: sin título general, sin listas y sin comentarios fuera de la historia.''');
+    return b.toString();
   }
 
   static String summarizeRequest(String transcript) => '''

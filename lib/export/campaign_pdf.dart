@@ -91,6 +91,10 @@ class CampaignPdfData {
     this.hook = '',
     this.setting = '',
     this.acts = const [],
+    this.actPhases = const [],
+    this.actScenes = const [],
+    this.rhythm = '',
+    this.book = const [],
     this.villain,
     this.players = const [],
     this.npcs = const [],
@@ -115,6 +119,18 @@ class CampaignPdfData {
 
   /// (título, resumen, objetivo, giro, imagen) de cada acto.
   final List<(String, String, String, String, PdfPicture?)> acts;
+
+  /// Parte de la historia de cada acto (inicio, nudo, final), en el mismo orden.
+  final List<String> actPhases;
+
+  /// (tipo, título, descripción) de las escenas previstas de cada acto.
+  final List<List<(String, String, String)>> actScenes;
+
+  /// Reparto sorteado de tipos de escena («Intriga 24 %, Humor 18 %…»).
+  final String rhythm;
+
+  /// (título del capítulo, texto) del libro de la campaña.
+  final List<(String, String)> book;
   final PdfCharacter? villain;
   final List<PdfCharacter> players;
   final List<PdfCharacter> npcs;
@@ -183,6 +199,7 @@ class CampaignPdf {
     _section.pageSettings.margins.all = _margin;
     _newPage();
     _story();
+    _bookChapter();
     _actsChapter();
     _villainChapter();
     _charactersChapter('Personajes jugadores', data.players);
@@ -265,6 +282,30 @@ class CampaignPdf {
     _field('Premisa', data.premise);
     _field('Gancho', data.hook);
     _field('Ambientación', data.setting);
+    _field('Ritmo de la historia', data.rhythm);
+  }
+
+  void _bookChapter() {
+    if (data.book.isEmpty) return;
+    _chapter('El libro de la campaña');
+    for (var i = 0; i < data.book.length; i++) {
+      final (title, text) = data.book[i];
+      _ensure(90);
+      _heading2('Capítulo ${i + 1}${title.trim().isEmpty ? '' : ' · $title'}');
+      for (final raw in text.split('\n')) {
+        final line = raw.trim();
+        if (line.isEmpty) continue;
+        if (line.startsWith('#')) {
+          _ensure(60);
+          _heading3(line.replaceFirst(RegExp(r'^#+\s*'), ''));
+        } else if (line.toLowerCase().startsWith('guía del máster')) {
+          _field('Guía del máster', line.replaceFirst(RegExp(r'^[^:]*:\s*'), ''), master: true);
+        } else {
+          _paragraph(line.replaceAll('**', ''));
+        }
+      }
+      _y += 8;
+    }
   }
 
   void _actsChapter() {
@@ -273,11 +314,20 @@ class CampaignPdf {
     for (var i = 0; i < data.acts.length; i++) {
       final (title, summary, goal, twist, pic) = data.acts[i];
       _ensure(90);
-      _heading3('Acto ${i + 1}${title.trim().isEmpty ? '' : ' · $title'}');
+      final phase = i < data.actPhases.length ? data.actPhases[i].trim() : '';
+      _heading3('Acto ${i + 1}${title.trim().isEmpty ? '' : ' · $title'}${phase.isEmpty ? '' : ' ($phase)'}');
       if (pic != null) _picture(pic, maxH: 210);
       _paragraph(summary);
       _field('Objetivo', goal);
       _field('Giro', twist, master: true);
+      final scenes = i < data.actScenes.length ? data.actScenes[i] : const <(String, String, String)>[];
+      if (scenes.isNotEmpty) {
+        _field(
+          'Escenas previstas',
+          [for (final (type, t, d) in scenes) '·  $type — $t${d.trim().isEmpty ? '' : ': $d'}'].join('\n'),
+          master: true,
+        );
+      }
       _y += 6;
     }
   }

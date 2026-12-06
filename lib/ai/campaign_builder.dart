@@ -7,6 +7,7 @@ import 'llm.dart';
 import 'memory/graph.dart';
 import 'memory/rag.dart';
 import 'prompts.dart';
+import 'story_mix.dart';
 
 /// Genera una campaña completa (la "biblia") con la IA y la vuelca en la
 /// base de datos, el grafo de conocimiento y la memoria RAG.
@@ -31,12 +32,15 @@ class CampaignBuilder {
     required String ideas,
     required List<CampaignPlayer> players,
     String title = '',
+    StoryMix? mix,
     void Function(String step)? onStep,
   }) async {
+    // El reparto de escenas se sortea aquí (no lo decide la IA).
+    final m = mix ?? StoryMix.roll(acts: acts);
     final refs = await rag.searchDocs('$theme $tone $ideas $title', k: 6);
     final reference = refs.map((h) => '  · (${h.chunk.source.replaceFirst('doc · ', '')}) ${h.chunk.text.replaceAll('\n', ' ')}').join('\n');
     onStep?.call(refs.isEmpty ? 'Inventando la historia, el villano y los actos…' : 'Inventando la historia con tu documentación…');
-    final bible = await llm.json(
+    final bible = Map<String, dynamic>.of(await llm.json(
       [
         const LlmMessage.system(
           'Eres un diseñador de campañas de rol premiado. Creas historias originales, con capas, '
@@ -50,13 +54,15 @@ class CampaignBuilder {
           players: players,
           title: title,
           reference: reference,
+          mix: m,
         )),
       ],
       schema: Prompts.campaignSchema,
-      maxTokens: 4096,
+      maxTokens: 7000,
       temperature: 0.9,
-    );
+    ));
     if (bible.isEmpty) throw StateError('La IA no devolvió una campaña válida. Prueba otra vez o usa un modelo mayor.');
+    bible['mezcla'] = m.toJson();
 
     onStep?.call('Guardando la campaña…');
     return import(bible, theme: theme, tone: tone, players: players, fallbackTitle: title, onStep: onStep);
@@ -95,7 +101,10 @@ class CampaignBuilder {
         voice: voiceAssigner(id, name, hint),
         goal: _s(n['goal']),
       ));
-      graph.addEntity(id, name, type: 'pnj', description: '${_s(n['role'])}. ${_s(n['personality'])} Secreto: ${_s(n['secret'])}');
+      final story = _s(n['backstory']);
+      graph.addEntity(id, name,
+          type: 'pnj',
+          description: '${_s(n['role'])}. ${_s(n['personality'])}${story.isEmpty ? '' : ' Trasfondo: $story'} Secreto: ${_s(n['secret'])}');
     }
 
     onStep?.call('Construyendo el grafo de conocimiento…');
@@ -141,7 +150,14 @@ class CampaignBuilder {
       lore.writeln('\nLugar ${_s(l['name'])}: ${_s(l['description'])}');
     }
     for (final n in _list(bible['npcs'])) {
-      lore.writeln('\nPNJ ${_s(n['name'])}: ${_s(n['role'])}. ${_s(n['personality'])}');
+      final story = _s(n['backstory']);
+      lore.writeln('\nPNJ ${_s(n['name'])}: ${_s(n['role'])}. ${_s(n['personality'])}${story.isEmpty ? '' : ' Trasfondo: $story'}');
+    }
+    final acts = CampaignBuilder.listOf(bible['acts']);
+    for (var i = 0; i < acts.length; i++) {
+      for (final sc in _list(acts[i]['scenes'])) {
+        lore.writeln('\nEscena prevista (acto ${i + 1}, ${_s(sc['type'])}) ${_s(sc['title'])}: ${_s(sc['description'])}');
+      }
     }
     for (final f in _list(bible['factions'])) {
       lore.writeln('\nFacción ${_s(f['name'])}: ${_s(f['goal'])}');
@@ -152,6 +168,55 @@ class CampaignBuilder {
     GameState(db).ensureCharacters(id);
     WorldEngine(db).seed(c);
     return c;
+  }
+
+  /// Escribe el «libro de la campaña»: un capítulo de novela por acto que
+  /// cuenta la historia escena a escena y sirve de guía al director. Se guarda
+  /// en bible['libro'] y se indexa para el RAG.
+  Future<void> writeBook(Campaign c, {void Function(String step)? onStep}) async {
+    final id = c.id!;
+    final acts = _list(c.bible['acts']);
+    if (acts.isEmpty) return;
+    final players = db.campaignPlayers(id);
+    final chapters = <Map<String, dynamic>>[];
+    var previous = '';
+    for (var i = 0; i < acts.length; i++) {
+      onStep?.call('Escribiendo el libro de la campaña: capítulo ${i + 1} de ${acts.length}…');
+      final buf = StringBuffer();
+      await for (final ch in llm.chat(
+        [
+          const LlmMessage.system(
+            'Eres un novelista de fantasía y aventuras y un director de rol veterano. Escribes libros de campaña '
+            'que se leen como una novela y guían al máster sin quitar libertad a los jugadores.',
+          ),
+          LlmMessage.user(Prompts.bookChapterRequest(bible: c.bible, act: i, players: players, previousChapter: previous)),
+        ],
+        temperature: 0.85,
+        maxTokens: 3500,
+      )) {
+        buf.write(ch.text);
+      }
+      final text = cleanChapter(buf.toString());
+      if (text.isEmpty) continue;
+      chapters.add({'acto': i + 1, 'titulo': _s(acts[i]['title']), 'texto': text});
+      previous = text.length > 1500 ? text.substring(text.length - 1500) : text;
+    }
+    if (chapters.isEmpty) throw StateError('La IA no escribió el libro. Prueba otra vez.');
+    final fresh = db.campaign(id) ?? c;
+    fresh.bible = {...fresh.bible, 'libro': chapters};
+    c.bible = {...c.bible, 'libro': chapters};
+    db.updateCampaign(fresh);
+    onStep?.call('Guardando el libro en la memoria (RAG)…');
+    for (final ch in chapters) {
+      await rag.addText(id, 'libro · capítulo ${ch['acto']}', '${ch['titulo']}\n${ch['texto']}');
+    }
+  }
+
+  /// Quita razonamiento suelto y encabezados de título que algunos modelos añaden.
+  static String cleanChapter(String raw) {
+    var t = raw.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
+    t = t.replaceFirst(RegExp(r'^#{1,2}\s+[^\n]*\n'), '').trim();
+    return t;
   }
 
   static String _s(Object? v) => (v ?? '').toString().trim();
