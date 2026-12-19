@@ -36,7 +36,8 @@ if [ "$TARGET" != android-arm64 ]; then
       rm -rf "$OUT/node/include" "$OUT/node/share" "$OUT/node/lib/node_modules/corepack" ;;
     win-x64)
       curl -fsSLo "$WORK/node.zip" "https://nodejs.org/dist/$NODE_VER/node-$NODE_VER-win-x64.zip"
-      (cd "$OUT" && unzip -q "$WORK/node.zip")
+      # Sin unzip: la imagen de Windows de Actions ya no lo trae.
+      $PY -m zipfile -e "$WORK/node.zip" "$OUT"
       mv "$OUT/node-$NODE_VER-win-x64" "$OUT/node"
       rm -rf "$OUT/node/node_modules/corepack" ;;
     *) echo "destino desconocido: $TARGET"; exit 2 ;;
