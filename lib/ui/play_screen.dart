@@ -25,6 +25,7 @@ import 'widgets/live_avatar.dart';
 import 'widgets/music_bar.dart';
 import 'widgets/rich_message.dart';
 import 'widgets/scene_panel.dart';
+import 'widgets/spoken_line.dart';
 import 'widgets/table_sheets.dart';
 
 /// Mesa de juego: chat con el director, voces, música, mapas y tiradas.
@@ -552,6 +553,7 @@ class _PlayScreenState extends State<PlayScreen> {
                       return MessageBubble(
                         message: m,
                         showThinking: settings.showThinking,
+                        reading: voices.speaking ? voices.currentText : null,
                         onSpeak: m.role == MessageRole.player ? null : () => _speak(m),
                         onPin: m.role == MessageRole.player ? null : () => _pin(m),
                       );
@@ -607,35 +609,52 @@ class _PlayScreenState extends State<PlayScreen> {
     final avatars = context.read<AvatarService>();
     if (avatars.sourceFile(campaign, who) == null) return bar;
     final size = (MediaQuery.sizeOf(context).height * .22).clamp(110.0, 220.0);
+    final text = voices.currentText;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white70, width: 2),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white70, width: 2),
+                boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
+              ),
+              child: LiveAvatar(
+                key: ValueKey('habla-$who'),
+                campaign: campaign,
+                name: who,
+                size: size,
+                speaking: true,
+                level: voices.lipLevel,
+                mood: avatars.moodFor(campaign, who, text),
+              ),
             ),
-            child: LiveAvatar(
-              key: ValueKey('habla-$who'),
-              campaign: campaign,
-              name: who,
-              size: size,
-              speaking: true,
-              level: voices.lipLevel,
-              mood: avatars.moodFor(campaign, who, voices.currentText),
-            ),
-          ),
+            // Lo que dice, iluminándose al ritmo de su voz.
+            if (text != null && text.isNotEmpty)
+              Flexible(
+                child: Container(
+                  margin: const EdgeInsets.only(left: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .62),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SpokenLine(key: ValueKey('sub-$who-$text'), text: text, progress: voices.lineProgress, maxLines: 5),
+                ),
+              ),
+          ]),
         ),
-        bar,
+        _speakingBar(voices, translucent: true, subtitle: false),
       ],
     );
   }
 
-  Widget _speakingBar(VoiceService voices, {bool translucent = false}) {
+  Widget _speakingBar(VoiceService voices, {bool translucent = false, bool subtitle = true}) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: translucent ? scheme.secondaryContainer.withValues(alpha: 0.85) : scheme.secondaryContainer,
@@ -656,7 +675,17 @@ class _PlayScreenState extends State<PlayScreen> {
                     mood: context.read<AvatarService>().moodFor(campaign, voices.currentSpeaker!, voices.currentText),
                   )
                 : PortraitAvatar(campaignId: campaign.id!, name: voices.currentSpeaker!, radius: 18),
-        title: Text(voices.currentSpeaker == null ? 'Narrando…' : '${voices.currentSpeaker} habla…'),
+        title: subtitle && (voices.currentText ?? '').isNotEmpty
+            // La frase que se lee, iluminándose palabra a palabra.
+            ? SpokenLine(
+                key: ValueKey('barra-${voices.currentText}'),
+                text: voices.currentText!,
+                speaker: voices.currentSpeaker ?? 'Narrador',
+                progress: voices.lineProgress,
+                maxLines: 2,
+                style: Theme.of(context).textTheme.bodyMedium,
+              )
+            : Text(voices.currentSpeaker == null ? 'Narrando…' : '${voices.currentSpeaker} habla…'),
         trailing: IconButton(icon: const Icon(Icons.stop), onPressed: voices.stop),
       ),
     );
