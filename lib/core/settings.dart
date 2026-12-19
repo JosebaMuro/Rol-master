@@ -131,6 +131,11 @@ class AppSettings extends ChangeNotifier {
   bool get showScenePanel => _prefs.getBool('showScenePanel') ?? true;
   set showScenePanel(bool v) => _set('showScenePanel', v);
 
+  /// Avatares vivos: el PNJ que habla aparece animado (parpadea, mueve los
+  /// labios con su voz y respira) en el panel de imagen.
+  bool get liveAvatars => _prefs.getBool('liveAvatars') ?? true;
+  set liveAvatars(bool v) => _set('liveAvatars', v);
+
   /// Imagen de fondo (ruta guardada) para un tipo de escena; '' = ninguna.
   String sceneBackground(String sceneId) => _s('fondo_$sceneId', '');
   void setSceneBackground(String sceneId, String storedPath) => _set('fondo_$sceneId', storedPath);

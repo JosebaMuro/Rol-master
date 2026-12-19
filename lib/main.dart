@@ -61,6 +61,7 @@ class _DirectorAppState extends State<DirectorApp> {
         ChangeNotifierProvider.value(value: s.speech),
         ChangeNotifierProvider.value(value: s.bundled),
         ChangeNotifierProvider.value(value: s.images),
+        ChangeNotifierProvider.value(value: s.avatars),
       ],
       child: MaterialApp(
         title: 'Director de Rol',

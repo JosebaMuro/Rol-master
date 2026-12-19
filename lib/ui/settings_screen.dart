@@ -344,6 +344,14 @@ class SettingsScreen extends StatelessWidget {
           value: st.showScenePanel,
           onChanged: (v) => st.showScenePanel = v,
         ),
+        SwitchListTile(
+          secondary: const Icon(Icons.face_retouching_natural),
+          title: const Text('Avatares vivos'),
+          subtitle: const Text('El PNJ que habla aparece animado: parpadea, mueve los labios con su voz, respira y cambia según su ánimo. '
+              'Cada personaje se ajusta con el botón de avatar junto a su retrato.'),
+          value: st.liveAvatars,
+          onChanged: (v) => st.liveAvatars = v,
+        ),
         ExpansionTile(
           leading: const Icon(Icons.wallpaper),
           title: const Text('Fondos por tipo de lugar'),

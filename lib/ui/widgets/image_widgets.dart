@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../app_services.dart';
 import '../../core/models.dart';
 import '../../images/image_library.dart';
+import '../avatar_editor_screen.dart';
 import 'file_utils.dart';
 
 /// Abre una imagen a pantalla completa (zoom y desplazamiento).
@@ -257,11 +258,14 @@ class ImageSlot extends StatelessWidget {
 
 /// Retrato y cuerpo entero de un personaje (PJ o PNJ), uno junto al otro.
 class CharacterImages extends StatelessWidget {
-  const CharacterImages({super.key, required this.campaign, required this.name, this.description = '', this.size = 96});
+  const CharacterImages({super.key, required this.campaign, required this.name, this.description = '', this.size = 96, this.avatarButton = true});
   final Campaign campaign;
   final String name;
   final String description;
   final double size;
+
+  /// Botón para abrir el editor del avatar vivo.
+  final bool avatarButton;
 
   @override
   Widget build(BuildContext context) {
@@ -269,6 +273,12 @@ class CharacterImages extends StatelessWidget {
       ImageSlot(campaign: campaign, kind: ImageRecord.portrait, subject: name, description: description, width: size, height: size),
       const SizedBox(width: 8),
       ImageSlot(campaign: campaign, kind: ImageRecord.fullBody, subject: name, description: description, width: size * 2 / 3, height: size),
+      if (avatarButton)
+        IconButton(
+          tooltip: 'Avatar vivo: ojos, boca, ánimo',
+          icon: const Icon(Icons.face_retouching_natural),
+          onPressed: () => openAvatarEditor(context, campaign, name),
+        ),
     ]);
   }
 }

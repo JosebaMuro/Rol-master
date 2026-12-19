@@ -65,6 +65,86 @@ class VoiceService extends ChangeNotifier {
     debugPrint('Voz: $s');
   }
   String? currentSpeaker;
+
+  /// Lo que está diciendo ahora el personaje (para su estado de ánimo).
+  String? currentText;
+
+  // ---- labios del avatar ----
+  // Envolvente del audio que suena (volumen cada 20 ms, 0–1) y cuándo empezó;
+  // sin audio (TTS de Android), los labios siguen un ritmo de habla simulado.
+  Float32List? _lipEnvelope;
+  final Stopwatch _lipClock = Stopwatch();
+  bool _lipSimulated = false;
+  static const lipStepMs = 20;
+
+  /// Apertura de la boca del avatar que habla ahora (0–1), o null si no se sabe
+  /// (sin audio analizable: el avatar simula sílabas).
+  double? lipLevel() {
+    final env = _lipEnvelope;
+    if (env == null || !_lipClock.isRunning) return _lipSimulated ? null : 0;
+    final i = _lipClock.elapsedMilliseconds ~/ lipStepMs;
+    return i < env.length ? env[i] : 0;
+  }
+
+  /// Si suena una voz sin audio analizable (los labios simulan sílabas).
+  bool get lipSimulated => _lipSimulated && _lipEnvelope == null;
+
+  void _lipStart(String wavPath) {
+    try {
+      _lipEnvelope = wavEnvelope(File(wavPath).readAsBytesSync());
+    } catch (_) {
+      _lipEnvelope = null;
+    }
+    _lipClock
+      ..reset()
+      ..start();
+  }
+
+  void _lipStop() {
+    _lipEnvelope = null;
+    _lipSimulated = false;
+    _lipClock.stop();
+  }
+
+  /// Volumen de un WAV PCM de 16 bits cada [lipStepMs] ms, ya convertido en
+  /// apertura de boca (0–1).
+  static Float32List wavEnvelope(Uint8List b) {
+    final bd = ByteData.sublistView(b);
+    var pos = 12, channels = 1, rate = 22050, bits = 16;
+    int? dataStart, dataLen;
+    while (pos + 8 <= b.length) {
+      final id = String.fromCharCodes(b.sublist(pos, pos + 4));
+      final len = bd.getUint32(pos + 4, Endian.little);
+      if (id == 'fmt ') {
+        channels = bd.getUint16(pos + 10, Endian.little);
+        rate = bd.getUint32(pos + 12, Endian.little);
+        bits = bd.getUint16(pos + 22, Endian.little);
+      } else if (id == 'data') {
+        dataStart = pos + 8;
+        dataLen = math.min(len, b.length - dataStart);
+        break;
+      }
+      pos += 8 + len + (len & 1);
+    }
+    if (dataStart == null || dataLen == null || bits != 16 || channels < 1) return Float32List(0);
+    final frame = 2 * channels;
+    final frames = dataLen ~/ frame;
+    final per = math.max(1, rate * lipStepMs ~/ 1000);
+    final n = (frames / per).ceil();
+    final out = Float32List(n);
+    for (var k = 0; k < n; k++) {
+      var s = 0.0;
+      var cnt = 0;
+      for (var f = k * per; f < math.min(frames, (k + 1) * per); f++) {
+        final v = bd.getInt16(dataStart + f * frame, Endian.little) / 32768;
+        s += v * v;
+        cnt++;
+      }
+      final rms = cnt == 0 ? 0.0 : math.sqrt(s / cnt);
+      out[k] = ((rms - .012) * 7).clamp(0.0, 1.0);
+    }
+    return out;
+  }
   int _generation = 0;
   Completer<void>? _playing;
 
@@ -207,12 +287,14 @@ class VoiceService extends ChangeNotifier {
       for (final l in lines) {
         if (gen != _generation) break;
         currentSpeaker = l.speaker;
+        currentText = l.text;
         notifyListeners();
         await speak(l.text, l.voice);
       }
     } finally {
       if (gen == _generation) {
         currentSpeaker = null;
+        currentText = null;
         _setSpeaking(false);
       }
     }
@@ -286,7 +368,13 @@ class VoiceService extends ChangeNotifier {
     await tts.setPitch(v.pitch);
     await tts.setSpeechRate(v.rate);
     final sw = Stopwatch()..start();
-    final r = await tts.speak(text);
+    _lipSimulated = true;
+    final int r;
+    try {
+      r = await tts.speak(text);
+    } finally {
+      _lipSimulated = false;
+    }
     _log('TTS de Android speak() devolvió $r en ${sw.elapsedMilliseconds} ms');
     if (r == 0) throw Exception('el TTS de Android no pudo hablar (código $r). Revisa el motor de voz en Ajustes de Android › Accesibilidad › Texto a voz');
   }
@@ -357,7 +445,12 @@ class VoiceService extends ChangeNotifier {
     final sw = Stopwatch()..start();
     if (Platform.isWindows) {
       // PlaySound de Windows: no depende de Media Foundation.
-      await WinNative.play(out);
+      _lipStart(out);
+      try {
+        await WinNative.play(out);
+      } finally {
+        _lipStop();
+      }
       _log('reproducido con PlaySound en ${sw.elapsedMilliseconds} ms');
       return;
     }
@@ -369,12 +462,14 @@ class VoiceService extends ChangeNotifier {
     try {
       await _player.setVolume(1.0);
       await _player.play(DeviceFileSource(out));
+      _lipStart(out);
       _log('audioplayers reproduciendo (estado ${_player.state.name})');
       await done.future.timeout(const Duration(minutes: 3), onTimeout: () {
         _log('audioplayers no avisó del final en 3 min');
       });
       _log('reproducido con audioplayers en ${sw.elapsedMilliseconds} ms');
     } finally {
+      _lipStop();
       await sub.cancel();
       try {
         await _player.release().timeout(const Duration(seconds: 2));
@@ -508,6 +603,8 @@ class VoiceService extends ChangeNotifier {
     }
     if (_playing != null && !_playing!.isCompleted) _playing!.complete();
     currentSpeaker = null;
+    currentText = null;
+    _lipStop();
     _setSpeaking(false);
   }
 

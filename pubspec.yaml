@@ -95,6 +95,7 @@ flutter:
   # Biblioteca base (fondos, retratos y cuerpo entero de PNJ, música): ver
   # lib/core/base_library.dart y assets/base/LICENCIAS.md.
   assets:
+    - assets/avatar/
     - assets/base/
     - assets/base/imagenes/escenas/
     - assets/base/imagenes/retratos/
