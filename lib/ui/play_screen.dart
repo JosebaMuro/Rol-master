@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../ai/director.dart';
 import '../ai/ai_engine.dart';
 import '../ai/narration_parser.dart';
+import '../avatar/avatar_service.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import '../core/settings.dart';
@@ -20,6 +21,7 @@ import 'gallery_screen.dart';
 import 'map_viewer.dart';
 import 'widgets/file_utils.dart';
 import 'widgets/image_widgets.dart';
+import 'widgets/live_avatar.dart';
 import 'widgets/music_bar.dart';
 import 'widgets/rich_message.dart';
 import 'widgets/scene_panel.dart';
@@ -517,7 +519,7 @@ class _PlayScreenState extends State<PlayScreen> {
                 showMap: _showMap,
                 onToggleMap: () => setState(() => _showMap = !_showMap),
                 onCampaignChanged: () => setState(() => campaign = s.db.campaign(campaign.id!)!),
-                overlay: voices.speaking ? _speakingBar(voices, translucent: true) : null,
+                overlay: voices.speaking ? _speakingOverlay(voices, settings) : null,
               ),
             )
           else if (voices.speaking)
@@ -596,6 +598,43 @@ class _PlayScreenState extends State<PlayScreen> {
     );
   }
 
+  /// Quién habla: su avatar vivo (parpadea, mueve los labios con la voz y
+  /// cambia con su ánimo) encima de la barra de «… habla».
+  Widget _speakingOverlay(VoiceService voices, AppSettings settings) {
+    final who = voices.currentSpeaker;
+    final bar = _speakingBar(voices, translucent: true);
+    if (who == null || !settings.liveAvatars) return bar;
+    final avatars = context.read<AvatarService>();
+    if (avatars.sourceFile(campaign, who) == null) return bar;
+    final size = (MediaQuery.sizeOf(context).height * .22).clamp(110.0, 220.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white70, width: 2),
+              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
+            ),
+            child: LiveAvatar(
+              key: ValueKey('habla-$who'),
+              campaign: campaign,
+              name: who,
+              size: size,
+              speaking: true,
+              level: voices.lipLevel,
+              mood: avatars.moodFor(campaign, who, voices.currentText),
+            ),
+          ),
+        ),
+        bar,
+      ],
+    );
+  }
+
   Widget _speakingBar(VoiceService voices, {bool translucent = false}) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
@@ -604,7 +643,19 @@ class _PlayScreenState extends State<PlayScreen> {
         dense: true,
         leading: voices.currentSpeaker == null
             ? const Icon(Icons.graphic_eq)
-            : PortraitAvatar(campaignId: campaign.id!, name: voices.currentSpeaker!, radius: 18),
+            : !translucent && context.read<AppSettings>().liveAvatars
+                // Sin panel de imagen: el avatar vivo, pequeño, en la barra.
+                ? LiveAvatar(
+                    key: ValueKey('barra-${voices.currentSpeaker}'),
+                    campaign: campaign,
+                    name: voices.currentSpeaker!,
+                    size: 40,
+                    circle: true,
+                    speaking: true,
+                    level: voices.lipLevel,
+                    mood: context.read<AvatarService>().moodFor(campaign, voices.currentSpeaker!, voices.currentText),
+                  )
+                : PortraitAvatar(campaignId: campaign.id!, name: voices.currentSpeaker!, radius: 18),
         title: Text(voices.currentSpeaker == null ? 'Narrando…' : '${voices.currentSpeaker} habla…'),
         trailing: IconButton(icon: const Icon(Icons.stop), onPressed: voices.stop),
       ),

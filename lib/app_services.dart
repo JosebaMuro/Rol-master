@@ -13,6 +13,7 @@ import 'ai/llama_service.dart';
 import 'ai/memory/graph.dart';
 import 'ai/memory/rag.dart';
 import 'ai/sequel_builder.dart';
+import 'avatar/avatar_service.dart';
 import 'core/base_library.dart';
 import 'core/bundled_models.dart';
 import 'core/db.dart';
@@ -88,6 +89,8 @@ class AppServices {
   final ImageLibrary images;
   /// Fondos, retratos de arquetipos y música que trae la app de serie.
   final BaseLibrary base;
+  /// Avatares vivos de los personajes (parpadean, hablan y respiran).
+  late final AvatarService avatars = AvatarService(db, images);
   /// PDF ilustrado de cada campaña (historia, imágenes y personajes).
   late final CampaignPdfExporter pdf;
   /// Carpeta única con todos los datos (portable).
