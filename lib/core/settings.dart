@@ -228,6 +228,10 @@ class AppSettings extends ChangeNotifier {
   double get musicVolume => _prefs.getDouble('musicVolume') ?? 0.6;
   set musicVolume(double v) => _set('musicVolume', v);
 
+  /// Hilo musical de la app en los menús (se calla al jugar).
+  bool get themeMusic => _prefs.getBool('themeMusic') ?? true;
+  set themeMusic(bool v) => _set('themeMusic', v);
+
   bool get duckMusic => _prefs.getBool('duckMusic') ?? true;
   set duckMusic(bool v) => _set('duckMusic', v);
 

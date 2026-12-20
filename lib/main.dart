@@ -35,6 +35,9 @@ class _DirectorAppState extends State<DirectorApp> {
         return AppExitResponse.exit;
       },
       onDetach: () => widget.services.llm.freeLlm.stop(),
+      // El hilo musical no sigue sonando con la app en segundo plano.
+      onHide: () => widget.services.theme.setForeground(false),
+      onShow: () => widget.services.theme.setForeground(true),
     );
   }
 
@@ -64,7 +67,7 @@ class _DirectorAppState extends State<DirectorApp> {
         ChangeNotifierProvider.value(value: s.avatars),
       ],
       child: MaterialApp(
-        title: 'Director de Rol',
+        title: 'Amo del Calabozo',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: const HomeShell(),

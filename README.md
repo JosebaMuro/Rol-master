@@ -1,4 +1,4 @@
-# Director de Rol
+# Amo del Calabozo
 
 Director de partidas de rol con IA que funciona **en local**, sin servidores ni suscripciones, en **Android (APK)** y **Windows (EXE)**.
 
@@ -76,7 +76,7 @@ Las rutas se guardan relativas a `datos`, así que mover la carpeta no rompe nad
 
 ## Primeros pasos
 
-1. Instala el APK (Android) o ejecuta el instalador `DirectorDeRol-windows-x64-setup.exe` (Windows).
+1. Instala el APK (Android) o ejecuta el instalador `AmoDelCalabozo-windows-x64-setup.exe` (Windows).
 2. **Ajustes** → elige un modelo → *Usar* (espera a la descarga).
 3. Opcional: activa la memoria semántica, elige voces neuronales (Piper y Kokoro vienen todas con la app), añade tu música en **Música**.
 4. **Campañas** → *Nueva campaña* → tema, tono, jugadores y personajes → *Que la IA invente la campaña*.

@@ -117,10 +117,10 @@ jobs:
       - name: Renombrar
         run: |
           mkdir -p dist
-          mv build/app/outputs/flutter-apk/app-release.apk dist/DirectorDeRol-android-arm64.apk
+          mv build/app/outputs/flutter-apk/app-release.apk dist/AmoDelCalabozo-android-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: DirectorDeRol-android
+          name: AmoDelCalabozo-android
           path: dist/*.apk
 
   android-freellmapi:
@@ -208,7 +208,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/DirectorDeRol-windows-x64-portable.zip
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/AmoDelCalabozo-windows-x64-portable.zip
       - name: Crear instalador (Inno Setup)
         shell: pwsh
         run: |
@@ -226,7 +226,7 @@ jobs:
           Copy-Item installer/windows/Output/* dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: DirectorDeRol-windows
+          name: AmoDelCalabozo-windows
           path: |
             dist/*.exe
             dist/*.bin
@@ -307,6 +307,6 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: Director de Rol ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Amo del Calabozo ${{ github.event.inputs.release_tag || github.ref_name }}
           files: dist/*
           generate_release_notes: true

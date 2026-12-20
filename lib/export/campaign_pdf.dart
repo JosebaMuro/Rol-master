@@ -189,7 +189,7 @@ class CampaignPdf {
     _doc.documentInformation
       ..title = clean(data.title)
       ..subject = 'Campaña de rol'
-      ..creator = 'Director de rol';
+      ..creator = 'Amo del Calabozo';
     _doc.pageSettings.size = PdfPageSize.a4;
 
     _cover();
@@ -268,7 +268,7 @@ class CampaignPdf {
     }
     final d = data.date;
     g.drawString(
-      'Director de rol  ·  ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+      'Amo del Calabozo  ·  ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
       _small,
       brush: soft,
       bounds: Rect.fromLTWH(0, size.height - 34, size.width, 12),

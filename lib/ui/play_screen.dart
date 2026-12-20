@@ -65,6 +65,7 @@ class _PlayScreenState extends State<PlayScreen> {
   void initState() {
     super.initState();
     s = context.read<AppServices>();
+    s.theme.enterGame();
     campaign = s.db.campaign(widget.campaignId)!;
     _lastMap = s.db.maps(campaignId: campaign.id).firstOrNull;
     players = s.db.campaignPlayers(campaign.id!);
@@ -448,6 +449,7 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   void dispose() {
     _archiveSub?.cancel();
+    s.theme.leaveGame();
     s.speech.cancel();
     s.voices.stop();
     _input.dispose();

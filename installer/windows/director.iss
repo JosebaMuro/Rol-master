@@ -1,16 +1,16 @@
-; Instalador de Director de Rol para Windows (Inno Setup 6)
+; Instalador de Amo del Calabozo para Windows (Inno Setup 6)
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
 
 [Setup]
 AppId={{6F7B2C1E-3D4A-4E59-9C7B-5A1D2E3F4B6C}
-AppName=Director de Rol
+AppName=Amo del Calabozo
 AppVersion={#AppVersion}
 AppPublisher=Joseba
 DefaultDirName={autopf}\Director de Rol
-DefaultGroupName=Director de Rol
-OutputBaseFilename=DirectorDeRol-windows-x64-setup
+DefaultGroupName=Amo del Calabozo
+OutputBaseFilename=AmoDelCalabozo-windows-x64-setup
 OutputDir=Output
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -41,8 +41,8 @@ Source: "..\..\build\windows\x64\runner\Release\incluidos\*"; DestDir: "{app}\in
 Type: filesandordirs; Name: "{app}\incluidos"
 
 [Icons]
-Name: "{group}\Director de Rol"; Filename: "{app}\director_de_rol.exe"
-Name: "{autodesktop}\Director de Rol"; Filename: "{app}\director_de_rol.exe"; Tasks: desktopicon
+Name: "{group}\Amo del Calabozo"; Filename: "{app}\director_de_rol.exe"
+Name: "{autodesktop}\Amo del Calabozo"; Filename: "{app}\director_de_rol.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\director_de_rol.exe"; Description: "{cm:LaunchProgram,Director de Rol}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\director_de_rol.exe"; Description: "{cm:LaunchProgram,Amo del Calabozo}"; Flags: nowait postinstall skipifsilent

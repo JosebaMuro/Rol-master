@@ -25,6 +25,7 @@ import 'images/image_library.dart';
 import 'logs/log_service.dart';
 import 'maps/map_service.dart';
 import 'music/music_service.dart';
+import 'music/theme_music.dart';
 import 'voice/speech_input.dart';
 import 'voice/voice_packs.dart';
 import 'voice/voice_service.dart';
@@ -91,6 +92,9 @@ class AppServices {
   final BaseLibrary base;
   /// Avatares vivos de los personajes (parpadean, hablan y respiran).
   late final AvatarService avatars = AvatarService(db, images);
+
+  /// Hilo musical de los menús (se calla durante las partidas).
+  late final ThemeMusic theme = ThemeMusic(settings, music);
   /// PDF ilustrado de cada campaña (historia, imágenes y personajes).
   late final CampaignPdfExporter pdf;
   /// Carpeta única con todos los datos (portable).
@@ -167,6 +171,7 @@ class AppServices {
     unawaited(s.base.install().then((n) {
       if (n > 0) music.changed();
     }));
+    unawaited(s.theme.start());
     // Carga en segundo plano para no retrasar el arranque.
     voices.init();
     llm.init();
@@ -223,6 +228,7 @@ class AppServices {
   Future<void> dispose() async {
     await voices.stop();
     await music.stop();
+    await theme.dispose();
     speech.dispose();
     await llm.shutdown();
     db.close();
