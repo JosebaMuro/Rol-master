@@ -332,6 +332,12 @@ class SettingsScreen extends StatelessWidget {
           onChanged: (v) => st.autoMusic = v,
         ),
         SwitchListTile(
+          title: const Text('Hilo musical en los menús'),
+          subtitle: const Text('Suena fuera de las partidas y se calla al jugar una crónica.'),
+          value: st.themeMusic,
+          onChanged: (v) => st.themeMusic = v,
+        ),
+        SwitchListTile(
           title: const Text('Bajar la música cuando hablan las voces'),
           value: st.duckMusic,
           onChanged: (v) => st.duckMusic = v,

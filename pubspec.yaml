@@ -96,6 +96,7 @@ flutter:
   # lib/core/base_library.dart y assets/base/LICENCIAS.md.
   assets:
     - assets/avatar/
+    - assets/tema/
     - assets/base/
     - assets/base/imagenes/escenas/
     - assets/base/imagenes/retratos/

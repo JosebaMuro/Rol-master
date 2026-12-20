@@ -35,6 +35,9 @@ class _DirectorAppState extends State<DirectorApp> {
         return AppExitResponse.exit;
       },
       onDetach: () => widget.services.llm.freeLlm.stop(),
+      // El hilo musical no sigue sonando con la app en segundo plano.
+      onHide: () => widget.services.theme.setForeground(false),
+      onShow: () => widget.services.theme.setForeground(true),
     );
   }
 
