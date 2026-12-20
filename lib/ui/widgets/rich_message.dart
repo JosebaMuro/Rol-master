@@ -22,7 +22,7 @@ List<InlineSpan> markdownSpans(String text, TextStyle base) {
 }
 
 class MessageBubble extends StatelessWidget {
-  const MessageBubble({super.key, required this.message, this.onSpeak, this.onPin, this.showThinking = false})
+  const MessageBubble({super.key, required this.message, this.onSpeak, this.onPin, this.showThinking = false, this.reading})
       : streamingText = null,
         streamingThinking = null;
 
@@ -31,7 +31,8 @@ class MessageBubble extends StatelessWidget {
         onSpeak = null,
         onPin = null,
         streamingText = text,
-        streamingThinking = thinking;
+        streamingThinking = thinking,
+        reading = null;
 
   final ChatMessage? message;
   final VoidCallback? onSpeak;
@@ -40,6 +41,9 @@ class MessageBubble extends StatelessWidget {
   final bool showThinking;
   final String? streamingText;
   final String? streamingThinking;
+
+  /// Frase que están leyendo ahora las voces: se resalta en el mensaje.
+  final String? reading;
 
   @override
   Widget build(BuildContext context) {
@@ -113,9 +117,22 @@ class MessageBubble extends StatelessWidget {
         if (text.isEmpty && m == null && thinking.isEmpty)
           const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator())
         else
-          SelectableText.rich(TextSpan(style: base, children: markdownSpans(text, base))),
+          SelectableText.rich(TextSpan(style: base, children: _spans(text, base))),
       ]),
     );
     return Align(alignment: isPlayer ? Alignment.centerRight : Alignment.centerLeft, child: bubble);
+  }
+
+  List<InlineSpan> _spans(String text, TextStyle base) {
+    final r = reading?.trim() ?? '';
+    final at = r.length < 3 ? -1 : text.indexOf(r);
+    if (at < 0) return markdownSpans(text, base);
+    // La frase que se está leyendo, resaltada.
+    final hi = base.copyWith(backgroundColor: kGold.withValues(alpha: .28), color: Colors.white);
+    return [
+      ...markdownSpans(text.substring(0, at), base),
+      TextSpan(text: r, style: hi),
+      ...markdownSpans(text.substring(at + r.length), base),
+    ];
   }
 }

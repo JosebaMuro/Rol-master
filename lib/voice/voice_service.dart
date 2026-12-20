@@ -89,12 +89,58 @@ class VoiceService extends ChangeNotifier {
   /// Si suena una voz sin audio analizable (los labios simulan sílabas).
   bool get lipSimulated => _lipSimulated && _lipEnvelope == null;
 
+  // ---- por dónde va la frase (subtítulos y resaltado) ----
+  // Con audio: la parte hablada (sin contar silencios) que ya sonó. Con el TTS
+  // de Android: la palabra que está diciendo (onProgress).
+  Float32List? _spoken; // fracción de voz acumulada en cada paso de 20 ms
+  int _ttsEnd = -1, _ttsLen = 0;
+  final Stopwatch _simClock = Stopwatch();
+
+  /// Qué parte de la frase actual se ha dicho ya (0–1), o null si no suena nada.
+  double? lineProgress() {
+    final sp = _spoken;
+    if (sp != null && _lipClock.isRunning) {
+      final i = _lipClock.elapsedMilliseconds ~/ lipStepMs;
+      return sp.isEmpty ? 1 : (i < sp.length ? sp[i] : 1);
+    }
+    if (_lipSimulated) {
+      if (_ttsEnd >= 0 && _ttsLen > 0) return (_ttsEnd / _ttsLen).clamp(0.0, 1.0);
+      // Sin avisos por palabra: unas 14 letras por segundo.
+      final n = currentText?.length ?? 0;
+      return n == 0 ? null : (_simClock.elapsedMilliseconds / 1000 * 14 / n).clamp(0.0, 1.0);
+    }
+    return null;
+  }
+
+  /// Para cada paso de la envolvente, qué fracción de la voz ha sonado ya (los
+  /// silencios no avanzan el texto).
+  static Float32List spokenFraction(Float32List env) {
+    final out = Float32List(env.length);
+    var total = 0.0;
+    for (final v in env) {
+      if (v > .05) total++;
+    }
+    if (total == 0) {
+      for (var i = 0; i < env.length; i++) {
+        out[i] = env.isEmpty ? 1 : (i + 1) / env.length;
+      }
+      return out;
+    }
+    var acc = 0.0;
+    for (var i = 0; i < env.length; i++) {
+      if (env[i] > .05) acc++;
+      out[i] = acc / total;
+    }
+    return out;
+  }
+
   void _lipStart(String wavPath) {
     try {
       _lipEnvelope = wavEnvelope(File(wavPath).readAsBytesSync());
     } catch (_) {
       _lipEnvelope = null;
     }
+    _spoken = _lipEnvelope == null ? null : spokenFraction(_lipEnvelope!);
     _lipClock
       ..reset()
       ..start();
@@ -102,8 +148,11 @@ class VoiceService extends ChangeNotifier {
 
   void _lipStop() {
     _lipEnvelope = null;
+    _spoken = null;
     _lipSimulated = false;
+    _ttsEnd = -1;
     _lipClock.stop();
+    _simClock.stop();
   }
 
   /// Volumen de un WAV PCM de 16 bits cada [lipStepMs] ms, ya convertido en
@@ -167,6 +216,11 @@ class VoiceService extends ChangeNotifier {
     if (tts == null) return;
     try {
       await tts.awaitSpeakCompletion(true);
+      // La palabra que se está diciendo: los subtítulos van a la par.
+      tts.setProgressHandler((text, start, end, word) {
+        _ttsEnd = end;
+        if (text.isNotEmpty) _ttsLen = text.length;
+      });
       final voices = await tts.getVoices;
       if (voices is List) {
         systemVoices = voices
@@ -369,6 +423,11 @@ class VoiceService extends ChangeNotifier {
     await tts.setSpeechRate(v.rate);
     final sw = Stopwatch()..start();
     _lipSimulated = true;
+    _ttsEnd = -1;
+    _ttsLen = text.length;
+    _simClock
+      ..reset()
+      ..start();
     final int r;
     try {
       r = await tts.speak(text);
