@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.josebamuro" "\0"
-            VALUE "FileDescription", "Director de Rol" "\0"
+            VALUE "FileDescription", "Amo del Calabozo" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "director_de_rol" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.josebamuro. All rights reserved." "\0"
             VALUE "OriginalFilename", "director_de_rol.exe" "\0"
-            VALUE "ProductName", "Director de Rol" "\0"
+            VALUE "ProductName", "Amo del Calabozo" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

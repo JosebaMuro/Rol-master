@@ -512,7 +512,7 @@ class StoryPackage {
 
   static Map<String, dynamic> _parse(Archive archive) {
     final f = archive.findFile(_manifest);
-    if (f == null) throw const FormatException('El fichero no es una campaña de Director de Rol');
+    if (f == null) throw const FormatException('El fichero no es una campaña de Amo del Calabozo');
     final json = (jsonDecode(utf8.decode(f.content)) as Map).cast<String, dynamic>();
     if (json['format'] != format) throw const FormatException('Formato de campaña desconocido');
     if ((json['version'] as num? ?? 0) > version) {

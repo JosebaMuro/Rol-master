@@ -64,7 +64,7 @@ class _DirectorAppState extends State<DirectorApp> {
         ChangeNotifierProvider.value(value: s.avatars),
       ],
       child: MaterialApp(
-        title: 'Director de Rol',
+        title: 'Amo del Calabozo',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: const HomeShell(),

@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- usesCleartextTraffic: FreeLLMAPI (integrado en 127.0.0.1 o el del PC en la red local) va por http:// -->
     <application
-        android:label="Director de Rol"
+        android:label="Amo del Calabozo"
         android:usesCleartextTraffic="true"
         android:largeHeap="true"
         android:extractNativeLibs="true"
