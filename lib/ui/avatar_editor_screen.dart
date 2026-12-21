@@ -205,6 +205,40 @@ class _AvatarEditorScreenState extends State<AvatarEditorScreen> {
     );
   }
 
+  /// Cómo van sus caras de LivePortrait (si está elegido en Ajustes).
+  Widget _livePortraitTile(FaceMarks f, ColorScheme scheme) {
+    final svc = context.watch<AvatarService>();
+    if (!svc.lpActive) return const SizedBox.shrink();
+    final pr = svc.lpProgress(widget.campaign, widget.name, f);
+    final Widget icon;
+    final String title;
+    Widget? subtitle;
+    Widget? trailing;
+    if (pr?.error != null) {
+      icon = const Icon(Icons.error_outline, color: Colors.orange);
+      title = 'LivePortrait no pudo preparar sus caras: se ve el clásico';
+      subtitle = Text(pr!.error!, maxLines: 3, overflow: TextOverflow.ellipsis);
+      trailing = TextButton(onPressed: () => svc.lpRetry(widget.campaign, widget.name, f), child: const Text('Reintentar'));
+    } else if (pr != null && pr.finished) {
+      icon = const Icon(Icons.auto_awesome, color: Colors.green);
+      title = 'Animado con LivePortrait (IA local)';
+      subtitle = Text('${pr.total} caras preparadas.');
+    } else {
+      icon = Icon(Icons.auto_awesome, color: scheme.primary);
+      title = pr == null ? 'LivePortrait: sin preparar' : 'LivePortrait: preparando sus caras (${pr.done} de ${pr.total})…';
+      subtitle = pr == null
+          ? const Text('Se prepara solo la primera vez que habla; mientras, se ve el clásico.')
+          : LinearProgressIndicator(value: pr.total == 0 ? null : pr.done / pr.total);
+      if (pr == null) {
+        trailing = FilledButton.tonal(
+          onPressed: () => unawaited(svc.lpAtlas(widget.campaign, widget.name, f)),
+          child: const Text('Preparar ya'),
+        );
+      }
+    }
+    return ListTile(leading: icon, title: Text(title), subtitle: subtitle, trailing: trailing);
+  }
+
   List<Widget> _controls(ColorScheme scheme) {
     final f = _face;
     final status = f == null
@@ -220,6 +254,7 @@ class _AvatarEditorScreenState extends State<AvatarEditorScreen> {
         title: Text(status),
         subtitle: const Text('Sale de su retrato, sin IA y sin Internet: parpadea, mueve los labios con su voz y respira con el fondo quieto.'),
       ),
+      if (f != null && !_dirty) _livePortraitTile(f, scheme),
       Wrap(
         spacing: 8,
         runSpacing: 8,

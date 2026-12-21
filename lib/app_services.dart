@@ -91,7 +91,13 @@ class AppServices {
   /// Fondos, retratos de arquetipos y música que trae la app de serie.
   final BaseLibrary base;
   /// Avatares vivos de los personajes (parpadean, hablan y respiran).
-  late final AvatarService avatars = AvatarService(db, images);
+  late final AvatarService avatars = AvatarService(
+    db,
+    images,
+    settings: settings,
+    lpModelDir: p.join(dataRoot.models, 'liveportrait'),
+    lpCacheDir: p.join(dataRoot.root, 'avatares_ia'),
+  );
 
   /// Hilo musical de los menús (se calla durante las partidas).
   late final ThemeMusic theme = ThemeMusic(settings, music);

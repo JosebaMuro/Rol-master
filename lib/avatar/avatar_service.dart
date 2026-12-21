@@ -17,9 +17,12 @@ import 'package:image/image.dart' as img;
 
 import '../core/db.dart';
 import '../core/models.dart';
+import '../core/settings.dart';
 import '../images/image_library.dart';
 import 'body.dart';
 import 'face.dart';
+import 'liveportrait.dart';
+import 'lp_service.dart';
 import 'motion.dart';
 
 /// Ajustes del avatar de un personaje.
@@ -79,10 +82,57 @@ class AvatarRig {
 }
 
 class AvatarService extends ChangeNotifier {
-  AvatarService(this.db, this.images);
+  AvatarService(this.db, this.images, {this.settings, String? lpModelDir, String? lpCacheDir}) {
+    if (lpModelDir != null && lpCacheDir != null) {
+      lp = LpAvatars(modelDir: lpModelDir, cacheDir: lpCacheDir, onChange: notifyListeners);
+    }
+  }
 
   final AppDatabase db;
   final ImageLibrary images;
+  final AppSettings? settings;
+
+  /// Avatares con IA local (LivePortrait); null en las pruebas.
+  LpAvatars? lp;
+
+  /// Si se usa LivePortrait (elegido en Ajustes y con los modelos puestos).
+  bool get lpActive => lp != null && settings?.avatarEngine == 'liveportrait' && lp!.modelsReady;
+
+  /// Carpeta del atlas de LivePortrait de un personaje con la cara [face].
+  String? lpDir(Campaign c, String name, FaceMarks face) {
+    final file = sourceFile(c, name);
+    final l = lp;
+    if (file == null || l == null || c.id == null) return null;
+    return l.atlasDir(c.id!, AppDatabase.normalize(name), file, face, settings?.lpMoods ?? true);
+  }
+
+  /// Cómo va el atlas de LivePortrait del personaje (null si no se ha pedido).
+  LpProgress? lpProgress(Campaign c, String name, FaceMarks face) {
+    final dir = lpDir(c, name, face);
+    if (dir == null) return null;
+    if (lp!.isComplete(dir)) {
+      final n = lpPlan(moods: settings?.lpMoods ?? true).length;
+      return LpProgress(n, n);
+    }
+    return lp!.progressOf(dir);
+  }
+
+  /// Los fotogramas de LivePortrait del personaje (los que ya estén); si
+  /// faltan y [start], se empiezan a preparar en segundo plano.
+  Future<LpAtlas?> lpAtlas(Campaign c, String name, FaceMarks face, {bool start = true}) {
+    final dir = lpDir(c, name, face);
+    final file = sourceFile(c, name);
+    if (!lpActive || dir == null || file == null) return Future.value(null);
+    return lp!.atlas(dir, file, face, moods: settings?.lpMoods ?? true, start: start);
+  }
+
+  /// Vuelve a preparar el atlas (tras un fallo).
+  void lpRetry(Campaign c, String name, FaceMarks face) {
+    final dir = lpDir(c, name, face);
+    final file = sourceFile(c, name);
+    if (dir == null || file == null) return;
+    lp!.retry(dir, file, face, moods: settings?.lpMoods ?? true);
+  }
 
   static const bibleKey = '_avatares';
   static const size = 256;

@@ -136,6 +136,17 @@ class AppSettings extends ChangeNotifier {
   bool get liveAvatars => _prefs.getBool('liveAvatars') ?? true;
   set liveAvatars(bool v) => _set('liveAvatars', v);
 
+  /// Motor de los avatares vivos: 'clasico' (el de 9000 tokens, sin IA) o
+  /// 'liveportrait' (LivePortrait en local, con sus modelos descargados; si
+  /// faltan o falla, se usa el clásico).
+  String get avatarEngine => _s('avatarEngine', 'clasico');
+  set avatarEngine(String v) => _set('avatarEngine', v);
+
+  /// LivePortrait: preparar también la cara de cada estado de ánimo (tarda
+  /// más; en el móvil viene apagado y sólo se prepara la cara de reposo).
+  bool get lpMoods => _prefs.getBool('lpMoods') ?? !Platform.isAndroid;
+  set lpMoods(bool v) => _set('lpMoods', v);
+
   /// Imagen de fondo (ruta guardada) para un tipo de escena; '' = ninguna.
   String sceneBackground(String sceneId) => _s('fondo_$sceneId', '');
   void setSceneBackground(String sceneId, String storedPath) => _set('fondo_$sceneId', storedPath);
