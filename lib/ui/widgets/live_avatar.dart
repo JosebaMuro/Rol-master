@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../avatar/avatar_service.dart';
 import '../../avatar/body.dart';
 import '../../avatar/face.dart';
+import '../../avatar/liveportrait.dart';
 import '../../avatar/motion.dart';
 import '../../core/models.dart';
 import 'image_widgets.dart';
@@ -70,6 +71,10 @@ class _LiveAvatarState extends State<LiveAvatar> with SingleTickerProviderStateM
   int _loadId = 0;
   bool _animated = true;
 
+  /// Fotogramas de LivePortrait (si está elegido y ya preparados).
+  LpAtlas? _lp;
+  Object? _lpKey;
+
   @override
   void initState() {
     super.initState();
@@ -90,6 +95,8 @@ class _LiveAvatarState extends State<LiveAvatar> with SingleTickerProviderStateM
       if (!mounted || id != _loadId) return;
       setState(() {
         _rig = r;
+        _lp = null;
+        _lpKey = null;
         _faceBuf = r == null ? null : Rgba(r.base.n);
         _out = r == null ? null : Rgba(r.base.n);
       });
@@ -124,8 +131,15 @@ class _LiveAvatarState extends State<LiveAvatar> with SingleTickerProviderStateM
     if (widget.speaking) lv = widget.level?.call() ?? talkAt(t, .7);
     _level += (lv - _level) * (lv > _level ? .55 : .25);
     final talk = _level * .85;
-    mouth = math.max(mouth, talk);
-    faceFrame(buf, rig.base, rig.face, open, mouth);
+    final lp = _lp;
+    if (lp != null) {
+      // LivePortrait: la cara del ánimo ya viene en el fotograma; la boca
+      // sigue a la voz y los ojos parpadean encima.
+      lp.compose(buf, widget.mood, talk, open);
+    } else {
+      mouth = math.max(mouth, talk);
+      faceFrame(buf, rig.base, rig.face, open, mouth);
+    }
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       out.pix.setAll(0, buf.pix);
     } else {
@@ -161,9 +175,30 @@ class _LiveAvatarState extends State<LiveAvatar> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  /// Pide (o vuelve a pedir, según avanza su preparación) los fotogramas de
+  /// LivePortrait.
+  void _syncLivePortrait(AvatarService svc) {
+    final rig = _rig;
+    // En el editor, con marcas sin guardar, se ve el clásico.
+    final trying = widget.face != null && '${widget.face!.toJson()}' != '${svc.config(widget.campaign, widget.name).face?.toJson()}';
+    if (rig == null || !_animated || trying || !svc.lpActive) {
+      if (_lp != null) _lp = null;
+      _lpKey = null;
+      return;
+    }
+    final key = '${rig.face.toJson()}|${svc.lpProgress(widget.campaign, widget.name, rig.face)?.done}|${svc.settings?.lpMoods}';
+    if (key == _lpKey) return;
+    _lpKey = key;
+    final id = _loadId;
+    unawaited(svc.lpAtlas(widget.campaign, widget.name, rig.face).then((a) {
+      if (!mounted || id != _loadId || a == null) return;
+      setState(() => _lp = a);
+    }));
+  }
+
   @override
   Widget build(BuildContext context) {
-    context.watch<AvatarService>();
+    _syncLivePortrait(context.watch<AvatarService>());
     final s = widget.size;
     final Widget child;
     if (_image != null) {

@@ -15,6 +15,7 @@ import '../voice/voice_packs.dart';
 import '../voice/voice_service.dart';
 import 'widgets/base_library_settings.dart';
 import 'widgets/image_settings.dart';
+import 'widgets/liveportrait_settings.dart';
 import 'widgets/file_utils.dart';
 import 'widgets/freellm_settings.dart';
 import 'widgets/scene_panel.dart';
@@ -358,6 +359,7 @@ class SettingsScreen extends StatelessWidget {
           value: st.liveAvatars,
           onChanged: (v) => st.liveAvatars = v,
         ),
+        if (st.liveAvatars) const LivePortraitSettings(),
         ExpansionTile(
           leading: const Icon(Icons.wallpaper),
           title: const Text('Fondos por tipo de lugar'),
