@@ -476,6 +476,7 @@ class Director {
       clocks: db.clocks(c.id!, onlyActive: true),
       worldEvents: WorldEngine.pendingEvents(c),
       presentNpcs: _presentNpcs(c, query),
+      playerTurns: db.playerTurnCount(c.id!),
     )}';
 
     final budget = config.contextSize -

@@ -6,6 +6,7 @@ import 'director.dart';
 import 'llm.dart';
 import 'memory/graph.dart';
 import 'memory/rag.dart';
+import 'one_shot.dart';
 import 'prompts.dart';
 import 'story_mix.dart';
 
@@ -68,6 +69,52 @@ class CampaignBuilder {
     return import(bible, theme: theme, tone: tone, players: players, fallbackTitle: title, onStep: onStep);
   }
 
+  /// Crea una partida «one-shot»: aventura autoconclusiva para una sola
+  /// sesión, con 3 actos cortos y personajes pregenerados para quien no traiga.
+  Future<Campaign> createOneShot({
+    required String theme,
+    required String tone,
+    required OneShotLength length,
+    required String ideas,
+    required List<CampaignPlayer> players,
+    String title = '',
+    StoryMix? mix,
+    void Function(String step)? onStep,
+  }) async {
+    final m = mix ?? StoryMix.roll(acts: OneShot.acts, totalScenes: length.scenes);
+    final refs = await rag.searchDocs('$theme $tone $ideas $title', k: 4);
+    final reference = refs.map((h) => '  · (${h.chunk.source.replaceFirst('doc · ', '')}) ${h.chunk.text.replaceAll('\n', ' ')}').join('\n');
+    onStep?.call('Inventando el one-shot: amenaza, objetivo y escenas…');
+    final bible = Map<String, dynamic>.of(await llm.json(
+      [
+        const LlmMessage.system(
+          'Eres un diseñador de aventuras de rol premiado, especialista en one-shots para jornadas y convenciones: '
+          'historias redondas, directas y memorables que se juegan enteras en una tarde.',
+        ),
+        LlmMessage.user(Prompts.oneShotRequest(
+          theme: theme,
+          tone: tone,
+          hours: length.hours,
+          scenes: length.scenes,
+          ideas: ideas,
+          players: players,
+          title: title,
+          reference: reference,
+          mix: m,
+        )),
+      ],
+      schema: Prompts.oneShotSchema,
+      maxTokens: 6000,
+      temperature: 0.9,
+    ));
+    if (bible.isEmpty) throw StateError('La IA no devolvió un one-shot válido. Prueba otra vez o usa un modelo mayor.');
+    bible['mezcla'] = m.toJson();
+    OneShot.mark(bible, length);
+
+    onStep?.call('Guardando el one-shot…');
+    return import(bible, theme: theme, tone: tone, players: players, fallbackTitle: title, onStep: onStep);
+  }
+
   /// Vuelca una biblia (generada o importada de un JSON) en una campaña nueva.
   Future<Campaign> import(
     Map<String, dynamic> bible, {
@@ -78,7 +125,7 @@ class CampaignBuilder {
     void Function(String step)? onStep,
   }) async {
     final c = db.insertCampaign(Campaign(
-      title: _s(bible['title']).isNotEmpty ? _s(bible['title']) : (fallbackTitle.isEmpty ? 'Campaña sin título' : fallbackTitle),
+      title: _s(bible['title']).isNotEmpty ? _s(bible['title']) : (fallbackTitle.isEmpty ? (OneShot.isOneShot(bible) ? 'One-shot sin título' : 'Campaña sin título') : fallbackTitle),
       theme: theme,
       tone: tone,
       setting: _s(bible['setting']),
@@ -86,6 +133,8 @@ class CampaignBuilder {
       bible: bible,
     ));
     final id = c.id!;
+    // Quien no traía personaje recibe uno de los pregenerados (one-shot).
+    OneShot.applyPregens(bible, players);
     db.setCampaignPlayers(id, players);
 
     onStep?.call('Creando PNJ y sus voces…');

@@ -2,6 +2,7 @@ import 'dart:convert';
 import '../core/scenes.dart';
 
 import '../core/models.dart';
+import 'one_shot.dart';
 import 'story_mix.dart';
 
 /// Construcción de los prompts del director de juego.
@@ -58,8 +59,12 @@ FORMATO OBLIGATORIO
     List<WorldClock> clocks = const [],
     List<String> worldEvents = const [],
     List<Npc> presentNpcs = const [],
+    int playerTurns = 0,
   }) {
     final b = StringBuffer();
+    if (OneShot.isOneShot(c.bible)) {
+      b.writeln(OneShot.pacing(c, playerTurns));
+    }
     b.writeln('=== BIBLIA DE CAMPAÑA (secreta, sólo para el director) ===');
     b.writeln('Título: ${c.title}');
     b.writeln('Tema/género: ${c.theme}. Tono: ${c.tone.isEmpty ? 'épico' : c.tone}.');
@@ -340,6 +345,65 @@ ${title.isEmpty ? '' : '- Título deseado: $title\n'}- Jugadores y personajes: $
 - Ideas del grupo: ${ideas.isEmpty ? '(libre)' : ideas}
 ${reference.isEmpty ? '' : '- Documentación de referencia del grupo (respeta su ambientación y reglas):\n$reference\n'}
 Requisitos: un antagonista con motivación comprensible, $acts actos con objetivo y giro argumental cada uno, entre 5 y 8 PNJ memorables (cada uno con secreto, un objetivo propio que persigue y una descripción breve de su voz), 4-6 lugares, 2-3 facciones con intereses en conflicto, secretos, pistas que conduzcan a ellos, varios finales posibles según lo que hagan los jugadores, y una escena de apertura ("opening") de 150-250 palabras que enganche a los personajes de los jugadores. Teje los trasfondos de los personajes en la trama.
+$_npcAndSceneRules
+${mix == null ? '' : '\n${mix.promptBlock()}'}''';
+  }
+
+  /// Personajes pregenerados que inventa la IA en un one-shot.
+  static const pregenSchema = {
+    'type': 'array',
+    'items': {
+      'type': 'object',
+      'properties': {
+        'player': {'type': 'string'},
+        'name': {'type': 'string'},
+        'concept': {'type': 'string'},
+        'sheet': {'type': 'string'},
+        'hook': {'type': 'string'},
+      },
+      'required': ['player', 'name', 'concept', 'sheet', 'hook'],
+    },
+  };
+
+  /// La biblia de un one-shot: la de una campaña con personajes pregenerados.
+  static final Map<String, Object> oneShotSchema = {
+    ...campaignSchema,
+    'properties': {...(campaignSchema['properties'] as Map), 'pregens': pregenSchema},
+    'required': [...(campaignSchema['required'] as List), 'pregens'],
+  };
+
+  /// Partida «one-shot»: aventura autoconclusiva para una sola sesión.
+  static String oneShotRequest({
+    required String theme,
+    required String tone,
+    required String hours,
+    required int scenes,
+    required String ideas,
+    required List<CampaignPlayer> players,
+    String title = '',
+    String reference = '',
+    StoryMix? mix,
+  }) {
+    final ps = players
+        .map((p) => '${p.playerName} (${p.characterName.isEmpty ? 'SIN PERSONAJE: créale uno pregenerado' : p.characterName}'
+            '${p.characterSheet.isEmpty ? '' : ', ${p.characterSheet}'})')
+        .join('; ');
+    final missing = players.where((p) => p.characterName.isEmpty).map((p) => p.playerName).toList();
+    return '''
+Diseña una partida de rol ONE-SHOT en español: una aventura AUTOCONCLUSIVA que empieza y termina en UNA SOLA SESIÓN de $hours.
+- Género/tema: $theme
+- Tono: $tone
+- Duración: $hours, unas $scenes escenas en total repartidas en 3 actos cortos (inicio, nudo y final)
+${title.isEmpty ? '' : '- Título deseado: $title\n'}- Jugadores y personajes: $ps
+- Ideas del grupo: ${ideas.isEmpty ? '(libre)' : ideas}
+${reference.isEmpty ? '' : '- Documentación de referencia del grupo (respeta su ambientación y reglas):\n$reference\n'}
+Requisitos de un buen one-shot:
+- Objetivo claro y urgente desde la primera escena (rescatar, robar, escapar, detener un ritual, resolver un crimen antes del amanecer…) y una cuenta atrás o presión que impida perder el tiempo.
+- La apertura ("opening", 120-200 palabras) empieza IN MEDIA RES: los personajes ya están metidos en el lío, sin presentaciones largas ni viajes.
+- Un antagonista o amenaza concreta con motivación comprensible que se pueda enfrentar y derrotar (o no) en el clímax de esta misma sesión.
+- 3 actos con objetivo y giro cada uno, pocas piezas y bien usadas: 3-5 PNJ memorables (cada uno con secreto, objetivo propio y una descripción breve de su voz), 2-4 lugares, 0-2 facciones, 2-3 secretos con sus pistas, y 2-3 finales posibles que cierren la historia del todo según lo que hagan los jugadores. Nada de tramas que necesiten otra sesión.
+- Teje los personajes de los jugadores en la trama: cada uno debe tener un motivo personal para estar ahí.
+- "pregens": ${missing.isEmpty ? 'lista vacía (todos los jugadores traen personaje).' : 'un personaje pregenerado para cada jugador sin personaje (${missing.join(', ')}), con "player" = nombre exacto del jugador, "name", "concept" (una línea: raza/clase/oficio), "sheet" (40-80 palabras: habilidades, puntos fuertes y débiles, equipo) y "hook" (su motivo personal para estar en esta aventura). Que sean distintos entre sí y se complementen.'}
 $_npcAndSceneRules
 ${mix == null ? '' : '\n${mix.promptBlock()}'}''';
   }

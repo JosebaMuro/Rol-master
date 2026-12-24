@@ -426,6 +426,12 @@ CREATE TABLE IF NOT EXISTS images (
       .reversed
       .toList();
 
+  /// Intervenciones de los jugadores en toda la campaña (ritmo del one-shot).
+  int playerTurnCount(int campaignId) => db.select(
+        "SELECT COUNT(*) AS n FROM messages WHERE campaign_id = ? AND role = 'player'",
+        [campaignId],
+      ).first['n'] as int;
+
   int messageCount(int campaignId) =>
       db.select('SELECT COUNT(*) AS n FROM messages WHERE campaign_id = ?', [campaignId]).first['n'] as int;
 
