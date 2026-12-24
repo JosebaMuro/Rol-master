@@ -104,11 +104,13 @@ class StoryMix {
   static const maxPhysical = 0.42;
 
   /// Sortea una mezcla nueva. Con la misma [seed] sale la misma.
-  factory StoryMix.roll({required int acts, int? seed}) {
+  /// [totalScenes] fija el número total de escenas (one-shot); si no, se
+  /// sortean 3–5 por acto.
+  factory StoryMix.roll({required int acts, int? seed, int? totalScenes}) {
     final s = seed ?? Random().nextInt(1 << 31);
     final r = Random(s);
     final weights = _rollWeights(r);
-    final plan = _rollPlan(r, max(1, acts), weights);
+    final plan = _rollPlan(r, max(1, acts), weights, totalScenes: totalScenes);
     final pool = [...ingredientPool]..shuffle(r);
     return StoryMix(seed: s, weights: weights, acts: plan, ingredients: pool.take(2).toList());
   }
@@ -166,10 +168,24 @@ class StoryMix {
     return entries.last.key;
   }
 
-  static List<PlannedAct> _rollPlan(Random r, int acts, Map<String, double> w) {
+  /// Reparte [total] escenas entre [acts] actos: lo que sobra va primero a
+  /// los actos centrales (el nudo) y luego al final.
+  static List<int> splitScenes(int total, int acts) {
+    final counts = List<int>.filled(acts, total ~/ acts);
+    var rest = total - counts.fold(0, (a, b) => a + b);
+    final order = [for (var i = 1; i < acts - 1; i++) i, if (acts > 1) acts - 1, 0];
+    for (var k = 0; rest > 0; k++, rest--) {
+      counts[order[k % order.length]]++;
+    }
+    return counts;
+  }
+
+  static List<PlannedAct> _rollPlan(Random r, int acts, Map<String, double> w, {int? totalScenes}) {
     final phases = _phases(acts);
-    // Escenas por acto: 3–5 (5–7 si sólo hay un acto).
-    final counts = [for (var i = 0; i < acts; i++) acts == 1 ? 5 + r.nextInt(3) : 3 + r.nextInt(3)];
+    // Escenas por acto: 3–5 (5–7 si sólo hay un acto), o el total pedido.
+    final counts = totalScenes != null
+        ? splitScenes(max(totalScenes, max(acts, required.length + 1)), acts)
+        : [for (var i = 0; i < acts; i++) acts == 1 ? 5 + r.nextInt(3) : 3 + r.nextInt(3)];
     final total = counts.fold(0, (a, b) => a + b);
     final slots = List<String?>.filled(total, null);
 

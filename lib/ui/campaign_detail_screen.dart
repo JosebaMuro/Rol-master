@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../ai/one_shot.dart';
 import '../ai/story_mix.dart';
 import '../app_services.dart';
 import '../core/models.dart';
@@ -141,7 +142,10 @@ class _BibleTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
-        Text('${c.theme} · ${c.tone}', style: t.bodySmall),
+        Text(
+          '${OneShot.isOneShot(b) ? 'One-shot (${OneShot.lengthOf(b[OneShot.lengthKey]).hours}, una sola sesión) · ' : ''}${c.theme} · ${c.tone}',
+          style: t.bodySmall,
+        ),
         if (c.premise.isNotEmpty) section('Premisa', Text(c.premise)),
         if ((b['hook'] ?? '').toString().isNotEmpty) section('Gancho', Text('${b['hook']}')),
         if (c.setting.isNotEmpty) section('Ambientación', Text(c.setting)),

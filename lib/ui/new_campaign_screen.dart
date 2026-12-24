@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../ai/ai_engine.dart';
+import '../ai/one_shot.dart';
 import '../ai/story_mix.dart';
 import '../app_services.dart';
 import '../core/models.dart';
@@ -20,7 +21,10 @@ class _PlayerRow {
 }
 
 class NewCampaignScreen extends StatefulWidget {
-  const NewCampaignScreen({super.key});
+  const NewCampaignScreen({super.key, this.oneShot = false});
+
+  /// Empieza con el modo «one-shot» elegido.
+  final bool oneShot;
 
   @override
   State<NewCampaignScreen> createState() => _NewCampaignScreenState();
@@ -45,12 +49,19 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
   final _customTheme = TextEditingController();
   String _tone = tones.first;
   int _acts = 3;
-  StoryMix _mix = StoryMix.roll(acts: 3);
+  late bool _oneShot = widget.oneShot;
+  OneShotLength _length = OneShot.lengths[1];
+  late StoryMix _mix = _roll();
   final _title = TextEditingController();
   final _ideas = TextEditingController();
   final _rows = [_PlayerRow()];
   bool _busy = false;
   String _step = '';
+
+  /// Sortea (o rehace con la misma semilla) el reparto de escenas.
+  StoryMix _roll({int? seed}) => _oneShot
+      ? StoryMix.roll(acts: OneShot.acts, seed: seed, totalScenes: _length.scenes)
+      : StoryMix.roll(acts: _acts, seed: seed);
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +70,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
     final known = s.db.players();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nueva campaña'),
+        title: Text(_oneShot ? 'Nuevo one-shot' : 'Nueva campaña'),
         actions: [
           IconButton(
             tooltip: 'Importar biblia (JSON)',
@@ -73,6 +84,26 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, icon: Icon(Icons.auto_stories), label: Text('Campaña')),
+                ButtonSegment(value: true, icon: Icon(Icons.bolt), label: Text('One-shot')),
+              ],
+              selected: {_oneShot},
+              onSelectionChanged: (v) => setState(() {
+                _oneShot = v.first;
+                _mix = _roll(seed: _mix.seed);
+              }),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _oneShot
+                  ? 'Aventura autoconclusiva que empieza y termina en una sola sesión: objetivo claro desde el principio, '
+                      'pocas piezas bien usadas y un final completo. Quien no tenga personaje recibe uno pregenerado.'
+                  : 'Historia larga en varios actos para jugar a lo largo de muchas sesiones.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 16),
             Text('Tema', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -92,7 +123,25 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
                 ChoiceChip(label: Text(t), selected: _tone == t, onSelected: (_) => setState(() => _tone = t)),
             ]),
             const SizedBox(height: 16),
-            Row(children: [
+            if (_oneShot) ...[
+              Text('Duración de la sesión', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final l in OneShot.lengths)
+                  ChoiceChip(
+                    label: Text('${l.name} (${l.hours})'),
+                    selected: _length.id == l.id,
+                    onSelected: (_) => setState(() {
+                      _length = l;
+                      _mix = _roll(seed: _mix.seed);
+                    }),
+                  ),
+              ]),
+              const SizedBox(height: 4),
+              Text('${_length.scenes} escenas en 3 actos cortos (inicio, nudo y final).',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+            ] else Row(children: [
               const Text('Actos: '),
               Expanded(
                 child: Slider(
@@ -104,7 +153,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
                   onChanged: (v) => setState(() {
                     _acts = v.round();
                     // Misma semilla: se mantiene el reparto y se rehace el plan de escenas.
-                    _mix = StoryMix.roll(acts: _acts, seed: _mix.seed);
+                    _mix = _roll(seed: _mix.seed);
                   }),
                 ),
               ),
@@ -140,7 +189,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             ],
             FilledButton.icon(
               icon: const Icon(Icons.auto_awesome),
-              label: const Text('Que la IA invente la campaña'),
+              label: Text(_oneShot ? 'Que la IA invente el one-shot' : 'Que la IA invente la campaña'),
               onPressed: llm.isReady && !_busy ? _create : null,
             ),
             if (!llm.isReady)
@@ -178,7 +227,10 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: TextField(controller: r.character, decoration: const InputDecoration(labelText: 'Personaje')),
+              child: TextField(
+                controller: r.character,
+                decoration: InputDecoration(labelText: _oneShot ? 'Personaje (vacío = pregenerado)' : 'Personaje'),
+              ),
             ),
             if (_rows.length > 1)
               IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _rows.remove(r))),
@@ -223,7 +275,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
             IconButton(
               tooltip: 'Volver a sortear',
               icon: const Icon(Icons.casino),
-              onPressed: () => setState(() => _mix = StoryMix.roll(acts: _acts)),
+              onPressed: () => setState(() => _mix = _roll()),
             ),
           ]),
           Wrap(spacing: 6, runSpacing: 6, children: [
@@ -254,16 +306,29 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
       _step = 'Pensando…';
     });
     try {
-      final c = await context.read<AppServices>().campaignBuilder().create(
-            theme: _effectiveTheme,
-            tone: _tone,
-            acts: _acts,
-            ideas: _ideas.text.trim(),
-            players: players,
-            title: _title.text.trim(),
-            mix: _mix,
-            onStep: (s) => mounted ? setState(() => _step = s) : null,
-          );
+      final builder = context.read<AppServices>().campaignBuilder();
+      void step(String s) => mounted ? setState(() => _step = s) : null;
+      final c = _oneShot
+          ? await builder.createOneShot(
+              theme: _effectiveTheme,
+              tone: _tone,
+              length: _length,
+              ideas: _ideas.text.trim(),
+              players: players,
+              title: _title.text.trim(),
+              mix: _mix,
+              onStep: step,
+            )
+          : await builder.create(
+              theme: _effectiveTheme,
+              tone: _tone,
+              acts: _acts,
+              ideas: _ideas.text.trim(),
+              players: players,
+              title: _title.text.trim(),
+              mix: _mix,
+              onStep: step,
+            );
       if (!mounted) return;
       await writeBookForNewCampaign(context.read<AppServices>(), c, onStep: (s) => mounted ? setState(() => _step = s) : null);
       if (!mounted) return;
@@ -287,6 +352,7 @@ class _NewCampaignScreenState extends State<NewCampaignScreen> {
     final services = context.read<AppServices>();
     try {
       final bible = (jsonDecode(await File(path).readAsString()) as Map).cast<String, dynamic>();
+      if (_oneShot && !OneShot.isOneShot(bible)) OneShot.mark(bible, _length);
       final c = await services.campaignBuilder().import(
             bible,
             theme: _effectiveTheme,
