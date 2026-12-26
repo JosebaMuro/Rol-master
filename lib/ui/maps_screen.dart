@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../app_services.dart';
 import '../maps/map_service.dart';
 import 'map_viewer.dart';
+import 'widgets/theme_mute_button.dart';
 
 class MapsScreen extends StatelessWidget {
   const MapsScreen({super.key});
@@ -17,7 +18,7 @@ class MapsScreen extends StatelessWidget {
     final maps = s.db.maps();
     final campaigns = {for (final c in s.db.campaigns()) c.id: c.title};
     return Scaffold(
-      appBar: AppBar(title: const Text('Mapas')),
+      appBar: AppBar(title: const Text('Mapas'), actions: const [ThemeMuteButton()]),
       floatingActionButton: FloatingActionButton.extended(
         icon: service.busy
             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))

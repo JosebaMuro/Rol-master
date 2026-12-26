@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../app_services.dart';
 import '../core/models.dart';
 import 'widgets/rich_message.dart';
+import 'widgets/theme_mute_button.dart';
 
 /// Registro de todas las partidas, organizado por jugador y por tema.
 class LogsScreen extends StatelessWidget {
@@ -17,6 +18,7 @@ class LogsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Registro de partidas'),
+          actions: const [ThemeMuteButton()],
           bottom: const TabBar(tabs: [Tab(text: 'Por jugador'), Tab(text: 'Por tema')]),
         ),
         body: TabBarView(children: [

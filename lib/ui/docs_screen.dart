@@ -11,6 +11,7 @@ import '../core/models.dart';
 import '../docs/doc_extractor.dart';
 import '../docs/doc_library.dart';
 import 'widgets/file_utils.dart';
+import 'widgets/theme_mute_button.dart';
 
 /// Documentación que la IA aprende: reglamentos, ambientación, apuntes…
 class DocsScreen extends StatefulWidget {
@@ -42,6 +43,7 @@ class _DocsScreenState extends State<DocsScreen> {
     final pending = docs.fold<int>(0, (a, d) => a + d.pendingEmbeddings);
     return Scaffold(
       appBar: AppBar(title: const Text('Documentación'), actions: [
+        const ThemeMuteButton(),
         if (pending > 0 && llm.canEmbed)
           IconButton(
             tooltip: 'Completar memoria semántica ($pending fragmentos)',
