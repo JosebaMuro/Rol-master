@@ -8,6 +8,7 @@ import '../core/models.dart';
 import 'campaign_detail_screen.dart';
 import 'campaign_package_ui.dart';
 import 'new_campaign_screen.dart';
+import 'widgets/theme_mute_button.dart';
 
 class CampaignsScreen extends StatefulWidget {
   const CampaignsScreen({super.key});
@@ -23,6 +24,7 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
     final campaigns = s.db.campaigns();
     return Scaffold(
       appBar: AppBar(title: const Text('Campañas'), actions: [
+        const ThemeMuteButton(),
         TextButton.icon(
           icon: const Icon(Icons.bolt),
           label: const Text('Nuevo one-shot'),

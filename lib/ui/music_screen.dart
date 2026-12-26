@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../music/music_service.dart';
 import 'widgets/file_utils.dart';
 import 'widgets/music_bar.dart';
+import 'widgets/theme_mute_button.dart';
 
 /// Biblioteca musical organizada por situaciones.
 class MusicScreen extends StatefulWidget {
@@ -38,6 +39,7 @@ class _MusicScreenState extends State<MusicScreen> {
       appBar: AppBar(
         title: const Text('Música'),
         actions: [
+          const ThemeMuteButton(),
           IconButton(tooltip: 'Situaciones', icon: const Icon(Icons.tune), onPressed: () => _editSituations(s)),
         ],
       ),

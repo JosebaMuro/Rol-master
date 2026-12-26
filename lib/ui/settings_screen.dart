@@ -20,6 +20,7 @@ import 'widgets/freellm_settings.dart';
 import 'widgets/scene_panel.dart';
 import 'widgets/voice_diagnostics.dart';
 import 'widgets/voice_editor.dart';
+import 'widgets/theme_mute_button.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -39,7 +40,7 @@ class SettingsScreen extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
+      appBar: AppBar(title: const Text('Ajustes'), actions: const [ThemeMuteButton()]),
       body: ListView(padding: const EdgeInsets.only(bottom: 48), children: [
         header('Proveedor de IA'),
         const FreeLlmSettings(),
@@ -333,7 +334,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         SwitchListTile(
           title: const Text('Hilo musical en los menús'),
-          subtitle: const Text('Suena fuera de las partidas y se calla al jugar una crónica.'),
+          subtitle: const Text('Suena fuera de las partidas y se calla al jugar una crónica. También se silencia con el altavoz de la barra superior.'),
           value: st.themeMusic,
           onChanged: (v) => st.themeMusic = v,
         ),
